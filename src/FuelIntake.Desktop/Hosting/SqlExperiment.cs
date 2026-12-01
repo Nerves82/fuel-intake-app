@@ -21,8 +21,10 @@ internal static class SqlExperiment
             if (SqlExperimentSettings.TryLoad(SettingsPath) is not { } settings) return (folders, null);
             if (settings.ApplySchema)
                 Task.Run(() => SqlSchema.ApplyAsync(settings.ConnectionString)).GetAwaiter().GetResult();
-            var store = new SqlClientStore(folders, settings.ConnectionString, settings.SsnProtector(), user, Directory.Exists);
-            StartupLog.Write("SQL experiment is on: test clients are saved to the DEV database");
+            var store = new SqlClientStore(folders, settings.ConnectionString, settings.SsnProtector(), user, Directory.Exists,
+                log: m => StartupLog.Write("SQL experiment " + m));
+            var cs = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(settings.ConnectionString);
+            StartupLog.Write($"SQL experiment is on: test clients are saved to the DEV database ({cs.DataSource}, {cs.InitialCatalog})");
             return (store, "SQL experiment (DEV database, test clients only)");
         }
         catch (Exception ex)

@@ -20,8 +20,12 @@ public sealed class SqlClientStore(
     string connectionString,
     ISsnProtector ssns,
     ICurrentUser? user = null,
-    Func<string, bool>? folderExists = null) : IClientStore
+    Func<string, bool>? folderExists = null,
+    Action<string>? log = null) : IClientStore
 {
+    /// <summary>Notes for the app log: where a save went. Never client names or details.</summary>
+    private void Log(string message) => log?.Invoke(message);
+
     private string? Who => user?.DisplayName;
 
     /// <summary>"_TEST Smith, Jane" from "C:\...\_TEST Smith, Jane" (desktop) or a bare name (preview).</summary>
@@ -62,11 +66,19 @@ public sealed class SqlClientStore(
     public async Task<IntakeRecord?> LoadAsync(string clientId, CancellationToken ct = default)
     {
         var folder = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(folder)) return await folders.LoadAsync(clientId, ct);
+        if (!DevDataGuard.UsesDatabase(folder))
+        {
+            Log("load: not a test client folder, opened from intake.json");
+            return await folders.LoadAsync(clientId, ct);
+        }
 
         await using var conn = await OpenAsync(ct);
         var found = await FindCaseAsync(conn, null, folder, ct);
-        if (found is null) return await folders.LoadAsync(clientId, ct);   // not moved yet: open intake.json
+        if (found is null)
+        {
+            Log("load: test client has no database row yet, opened from intake.json if there is one");
+            return await folders.LoadAsync(clientId, ct);   // not moved yet: open intake.json
+        }
 
         var members = new List<MemberRow>();
         await using (var cmd = Command(conn, null,
@@ -87,11 +99,15 @@ public sealed class SqlClientStore(
         var folder = FolderNameOf(clientId);
         if (!DevDataGuard.UsesDatabase(folder))
         {
+            Log("save: not a test client folder, saved to intake.json");
             await folders.SaveAsync(clientId, record, ct);
             return;
         }
         if (DevDataGuard.Problem(folder, record) is { } problem)
+        {
+            Log("save refused: " + problem);
             throw new InvalidOperationException(problem + " Changes weren't saved.");
+        }
         // never re-create a client someone deleted while this one was open (same rule as intake.json)
         if (folderExists is not null && !folderExists(clientId))
             throw new DirectoryNotFoundException("This client's folder no longer exists (it may have been deleted). Changes weren't saved.");
@@ -141,6 +157,7 @@ public sealed class SqlClientStore(
                 ("@dob", m.DateOfBirth), ("@cipher", m.SsnCipher), ("@last4", m.SsnLast4));
         await AuditAsync(conn, tx, action, clientKey, caseKey, ct);
         await tx.CommitAsync(ct);
+        Log($"save: test client saved to the database ({action}, case {caseKey}, database {conn.Database})");
     }
 
     public Task<IReadOnlyList<string>> ListFilesAsync(string clientId, CancellationToken ct = default) =>
