@@ -488,3 +488,30 @@ Small deliberate changes from the workbook:
   turns PDFs and pictures into grey levels (Windows.Data.Pdf, BitmapDecoder). CI fails if the models, onnxruntime.dll
   or libSkiaSharp.dll are missing from the published folder.
 - Next: test on real filled-in forms (staff, fake data); the occupation rows on page 2 aren't read yet.
+
+## Experiment: Azure SQL instead of intake.json (2026-12-01)
+
+- Steve asked to try the NEKCA CRM database as Fuel Intake's data source. It's an **experiment behind a switch**, not a
+  cutover: without the switch nothing changes, and intake.json stays the default for everyone.
+- Switch: `%LOCALAPPDATA%\FuelIntake\sql-experiment.json` on one laptop:
+  `{ "connectionString": "...", "ssnKey": "<base64 of 32 random bytes>", "database": "DEV", "applySchema": true }`.
+  Anything but `"database": "DEV"` is refused. The title bar then says "SQL experiment (DEV database, test clients only)".
+  If the file is unusable or the database can't be reached at start-up, the app logs it and uses intake.json.
+- **Only test clients** (`_TEST ` folders, `isTestData`, every SSN blank or starting 000) go to the database
+  (`DevDataGuard`). Real clients are passed straight through to intake.json, so pointing the experiment at the team
+  folder can't put real client data in DEV.
+- Code: `src/FuelIntake.SqlStore` (`SqlClientStore` wraps the folder store, so client ids are still folder ids and
+  printing, PDFs, scans, rename and delete work unchanged). Client folders stay in SharePoint for documents; the record
+  moves to the database. A test client with an intake.json but no row opens from the file and moves on its first save.
+- Tables (`Schema/001_crm_core.sql`, schema `crm`, applied once and recorded in `crm.SchemaVersion`), following the
+  NEKCA CRM plan: `crm.Client` (searchable columns), `crm.HouseholdMember` (position 1 = client; SSN as AES-256-GCM
+  ciphertext + last four), `crm.ProgramCase` (Program `CrisisFuel`, FolderName link, `Answers` = intake.json without
+  SSNs, checked with `ISJSON`), `crm.AuditLog` (who viewed/created/saved/renamed/deleted; ids only, no client details).
+  Delete is a soft delete (`DeletedAt`). If the CRM adopts these tables, the script should move to nekca-crm.
+- SSN key: in the settings file, DEV only. PROD needs the key in Azure Key Vault (Always Encrypted, or held by the API).
+- Sign-in: prefer `Authentication=Active Directory Interactive` in the connection string (Entra, no password on the
+  laptop). The SQL login is for GitHub Actions only (repo secret).
+- Tests: `tests/FuelIntake.SqlStore.Tests`. Database tests run when `FUELINTAKE_TEST_SQL` holds a SQL Server connection
+  string; CI's Linux job `sql-experiment` starts a SQL Server 2022 container for them. Elsewhere they show as skipped.
+- Not done yet: Staff/vendor/settings lists, test data sets and pending paper imports still use the folder; listing is
+  still folder-driven (a database case without a folder isn't listed); no Azure firewall/Entra setup in the repo.

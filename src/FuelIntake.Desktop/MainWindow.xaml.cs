@@ -29,7 +29,10 @@ public partial class MainWindow : Window
         var lists = new LocalListSource(dataFolder);
         services.AddSingleton<IDataFolder>(dataFolder);
         services.AddSingleton<IListSource>(lists);
-        services.AddSingleton<IClientStore>(new LocalFolderClientStore(dataFolder, lists));
+        var currentUser = new WindowsCurrentUser();
+        // EXPERIMENT (off unless sql-experiment.json exists): test clients in the DEV database instead of intake.json
+        var (clientStore, sqlLabel) = SqlExperiment.Use(new LocalFolderClientStore(dataFolder, lists), currentUser);
+        services.AddSingleton<IClientStore>(clientStore);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRecentClients>(new LocalRecentClients(Path.Combine(StartupLog.AppDataFolder, "recent-clients.json")));
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets>(new LocalTestDataSets(dataFolder));
@@ -44,8 +47,8 @@ public partial class MainWindow : Window
             Path.Combine(StartupLog.AppDataFolder, "WebView2-print")));
         services.AddSingleton<IFileOutput, LocalFileOutput>();
         services.AddSingleton<IEmailComposer>(new EmailComposer(Dispatcher));
-        services.AddSingleton<ICurrentUser, WindowsCurrentUser>();
-        services.AddSingleton(BuildHostInfo());
+        services.AddSingleton<ICurrentUser>(currentUser);
+        services.AddSingleton(BuildHostInfo(sqlLabel));
         foreach (var target in CheckTargets(dataFolder.Root))
             services.AddSingleton(target);
 
@@ -60,7 +63,8 @@ public partial class MainWindow : Window
             NoAutofill(e.WebView.CoreWebView2);
         };
         dataFolder.Changed += () => Dispatcher.Invoke(() => MapScanFolder(Blazor.WebView?.CoreWebView2));
-        Title = $"NEKCA Fuel Assistance Intake — v{provider.GetRequiredService<HostInfo>().AppVersion.Split(' ', '+')[0]}";
+        Title = $"NEKCA Fuel Assistance Intake — v{provider.GetRequiredService<HostInfo>().AppVersion.Split(' ', '+')[0]}"
+                + (sqlLabel is null ? "" : $" — {sqlLabel}");
         Closing += (_, _) => SavePending();
     }
 
@@ -147,7 +151,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private static HostInfo BuildHostInfo()
+    private static HostInfo BuildHostInfo(string? experiment)
     {
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
@@ -158,7 +162,7 @@ public partial class MainWindow : Window
 
         return new HostInfo(
             AppVersion: version,
-            HostKind: "Desktop",
+            HostKind: experiment is null ? "Desktop" : $"Desktop · {experiment}",
             MachineName: Environment.MachineName,
             RunningFrom: AppContext.BaseDirectory,
             Runtime: RuntimeInformation.FrameworkDescription,
