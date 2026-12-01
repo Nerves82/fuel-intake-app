@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- EXPERIMENT: keeps Fuel Intake records in a SQL Server / Azure SQL database (NEKCA CRM core tables) instead of
+       intake.json. Off unless switched on (see SqlExperimentSettings); the JSON files stay the default.
+       No Windows-only code, so it also runs in the browser preview and in Linux CI against a SQL Server container. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FuelIntake.SqlStore</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
+    <!-- SqlClient 6.1 pulls Pkcs 9.0.11, which has known advisories; use the patched .NET 10 one -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FuelIntake.Core\FuelIntake.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Schema\*.sql" />
+  </ItemGroup>
+
+</Project>
