@@ -6,32 +6,47 @@ using FuelIntake.SqlStore;
 namespace FuelIntake.Desktop.Hosting;
 
 /// <summary>
-/// EXPERIMENT switch: with %LOCALAPPDATA%\FuelIntake\sql-experiment.json present, test clients ("_TEST " folders) are
-/// saved to the DEV database instead of intake.json. Without the file (everyone, normally) nothing changes.
+/// The database switch. Settings come from %LOCALAPPDATA%\FuelIntake\sql-experiment.json (this laptop only) or, failing
+/// that, "_Fuel Intake Settings\database.json" in the client files folder (everyone using that folder: the switch-over).
+/// With neither, nothing changes: intake.json and the settings folder, as before.
+/// DEV puts test clients in the database; PROD puts real clients there (see DataGuard).
 /// </summary>
 internal static class SqlExperiment
 {
-    public static string SettingsPath => Path.Combine(StartupLog.AppDataFolder, SqlExperimentSettings.FileName);
+    public sealed record Result(IClientStore Store, IListSource Lists, IDatabaseImport? Import, string? Label);
 
-    /// <summary>The store to use, and a label for the title bar when the experiment is on.</summary>
-    public static (IClientStore Store, string? Label) Use(IClientStore folders, ICurrentUser user)
+    public static string LocalSettingsPath => Path.Combine(StartupLog.AppDataFolder, SqlExperimentSettings.FileName);
+
+    public static Result Use(LocalDataFolder dataFolder, IClientStore folders, IListSource folderLists, ICurrentUser user)
     {
+        var teamPath = Path.Combine(dataFolder.SettingsFolder, SqlExperimentSettings.TeamFileName);
         try
         {
-            if (SqlExperimentSettings.TryLoad(SettingsPath) is not { } settings) return (folders, null);
+            var settings = SqlExperimentSettings.TryLoad(LocalSettingsPath) ?? SqlExperimentSettings.TryLoad(teamPath);
+            if (settings is null) return new(folders, folderLists, null, null);
+
             if (settings.ApplySchema)
                 Task.Run(() => SqlSchema.ApplyAsync(settings.ConnectionString)).GetAwaiter().GetResult();
-            var store = new SqlClientStore(folders, settings.ConnectionString, settings.SsnProtector(), user, Directory.Exists,
-                log: m => StartupLog.Write("SQL experiment " + m));
+            var ssns = Task.Run(() => settings.SsnProtectorAsync()).GetAwaiter().GetResult();
+            var kind = settings.Kind;
+            var store = new SqlClientStore(folders, settings.ConnectionString, ssns, user, Directory.Exists,
+                log: m => StartupLog.Write("Database " + m), kind: kind);
+            var dbLists = new SqlListSource(settings.ConnectionString, user);
             var cs = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(settings.ConnectionString);
-            StartupLog.Write($"SQL experiment is on: test clients are saved to the DEV database ({cs.DataSource}, {cs.InitialCatalog})");
-            return (store, "SQL experiment (DEV database, test clients only)");
+            var target = $"{kind.ToString().ToUpperInvariant()} database {cs.InitialCatalog} on {cs.DataSource}";
+            var import = new DatabaseImport(folders, store, folderLists, dbLists, target, m => StartupLog.Write("Database " + m));
+
+            StartupLog.Write($"Database is on: {target}; " +
+                (kind == DatabaseKind.Dev ? "test clients" : "real clients") + " are saved to it" +
+                (settings.UseDatabaseLists ? "; lists come from the database" : ""));
+            var label = kind == DatabaseKind.Dev ? "SQL experiment (DEV database, test clients only)" : "Database (PROD)";
+            return new(store, settings.UseDatabaseLists ? dbLists : folderLists, import, label);
         }
         catch (Exception ex)
         {
-            StartupLog.Write("SQL experiment couldn't start; using intake.json as usual", ex);
-            // the file is there, so someone expects the database: say plainly that it isn't being used
-            return (folders, "SQL experiment NOT on: couldn't start, saving to intake.json (see the log)");
+            StartupLog.Write("Database couldn't start; using intake.json as usual", ex);
+            // a settings file is there, so someone expects the database: say plainly that it isn't being used
+            return new(folders, folderLists, null, "Database NOT on: couldn't start, saving to intake.json (see the log)");
         }
     }
 }

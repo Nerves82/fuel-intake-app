@@ -21,12 +21,17 @@ public sealed class SqlClientStore(
     ISsnProtector ssns,
     ICurrentUser? user = null,
     Func<string, bool>? folderExists = null,
-    Action<string>? log = null) : IClientStore
+    Action<string>? log = null,
+    DatabaseKind kind = DatabaseKind.Dev) : IClientStore
 {
     /// <summary>Notes for the app log: where a save went. Never client names or details.</summary>
     private void Log(string message) => log?.Invoke(message);
 
     private string? Who => user?.DisplayName;
+
+    public DatabaseKind Kind => kind;
+
+    private bool UsesDatabase(string folderName) => DataGuard.UsesDatabase(kind, folderName);
 
     /// <summary>"_TEST Smith, Jane" from "C:\...\_TEST Smith, Jane" (desktop) or a bare name (preview).</summary>
     public static string FolderNameOf(string clientId)
@@ -55,7 +60,7 @@ public sealed class SqlClientStore(
         }
 
         return list.Select(c =>
-            DevDataGuard.UsesDatabase(FolderNameOf(c.Id)) && saved.TryGetValue(FolderNameOf(c.Id), out var at)
+            UsesDatabase(FolderNameOf(c.Id)) && saved.TryGetValue(FolderNameOf(c.Id), out var at)
                 ? c with { LastModified = at, HasIntake = true }
                 : c).ToList();
     }
@@ -66,9 +71,9 @@ public sealed class SqlClientStore(
     public async Task<IntakeRecord?> LoadAsync(string clientId, CancellationToken ct = default)
     {
         var folder = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(folder))
+        if (!UsesDatabase(folder))
         {
-            Log("load: not a test client folder, opened from intake.json");
+            Log($"load: not a client for the {kind} database, opened from intake.json");
             return await folders.LoadAsync(clientId, ct);
         }
 
@@ -76,7 +81,7 @@ public sealed class SqlClientStore(
         var found = await FindCaseAsync(conn, null, folder, ct);
         if (found is null)
         {
-            Log("load: test client has no database row yet, opened from intake.json if there is one");
+            Log("load: client has no database row yet, opened from intake.json if there is one");
             return await folders.LoadAsync(clientId, ct);   // not moved yet: open intake.json
         }
 
@@ -94,16 +99,33 @@ public sealed class SqlClientStore(
         return IntakeRows.Join(found.Value.Answers, members, ssns);
     }
 
-    public async Task SaveAsync(string clientId, IntakeRecord record, CancellationToken ct = default)
+    public Task SaveAsync(string clientId, IntakeRecord record, CancellationToken ct = default) =>
+        SaveCoreAsync(clientId, record, import: false, ct);
+
+    /// <summary>Copies a client's intake.json record into the database (the import). Audited as "Import".</summary>
+    public Task ImportAsync(string clientId, IntakeRecord record, CancellationToken ct = default) =>
+        SaveCoreAsync(clientId, record, import: true, ct);
+
+    /// <summary>True when the database already holds this client's record.</summary>
+    public async Task<bool> HasRecordAsync(string clientId, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        return await FindCaseAsync(conn, null, FolderNameOf(clientId), ct) is not null;
+    }
+
+    /// <summary>True when this client's record belongs in this database (DEV: test clients; PROD: real clients).</summary>
+    public bool BelongsInDatabase(string clientId) => UsesDatabase(FolderNameOf(clientId));
+
+    private async Task SaveCoreAsync(string clientId, IntakeRecord record, bool import, CancellationToken ct)
     {
         var folder = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(folder))
+        if (!UsesDatabase(folder))
         {
-            Log("save: not a test client folder, saved to intake.json");
+            Log($"save: not a client for the {kind} database, saved to intake.json");
             await folders.SaveAsync(clientId, record, ct);
             return;
         }
-        if (DevDataGuard.Problem(folder, record) is { } problem)
+        if (DataGuard.Problem(kind, folder, record) is { } problem)
         {
             Log("save refused: " + problem);
             throw new InvalidOperationException(problem + " Changes weren't saved.");
@@ -122,18 +144,19 @@ public sealed class SqlClientStore(
         {
             clientKey = Guid.NewGuid();
             caseKey = Guid.NewGuid();
-            action = "Create";
+            action = import ? "Import" : "Create";
             await ExecAsync(conn, tx, """
-                INSERT crm.Client (ClientId, FirstName, LastName, DateOfBirth, Phone, Email, Address, City, State, Zip, IsTestData, CreatedBy, UpdatedBy)
-                VALUES (@client, @first, @last, @dob, @phone, @email, @address, @city, @state, @zip, @test, @who, @who)
-                """, ct, ClientParams(clientKey, rows.Client));
+                INSERT crm.Client (ClientId, FirstName, LastName, DateOfBirth, Phone, Email, Address, City, State, Zip, IsTestData, CreatedAt, CreatedBy, UpdatedBy)
+                VALUES (@client, @first, @last, @dob, @phone, @email, @address, @city, @state, @zip, @test, COALESCE(@created, SYSDATETIMEOFFSET()), @createdBy, @who)
+                """, ct, [.. ClientParams(clientKey, rows.Client), ("@created", record.CreatedAt), ("@createdBy", record.CreatedBy?.Name ?? Who)]);
             await ExecAsync(conn, tx, """
-                INSERT crm.ProgramCase (CaseId, ClientId, Program, CaseNumber, FolderName, FormVersion, Answers, IsTestData, UpdatedBy)
-                VALUES (@case, @client, @program, @caseNumber, @folder, @version, @answers, @test, @who)
-                """, ct, CaseParams(caseKey, clientKey, folder, rows));
+                INSERT crm.ProgramCase (CaseId, ClientId, Program, CaseNumber, FolderName, FormVersion, Answers, IsTestData, CreatedAt, UpdatedBy)
+                VALUES (@case, @client, @program, @caseNumber, @folder, @version, @answers, @test, COALESCE(@created, SYSDATETIMEOFFSET()), @who)
+                """, ct, [.. CaseParams(caseKey, clientKey, folder, rows), ("@created", record.CreatedAt)]);
         }
         else
         {
+            if (import) throw new InvalidOperationException("This client is already in the database; the import never overwrites.");
             (clientKey, caseKey) = (found.Value.ClientId, found.Value.CaseId);
             action = "Save";
             await ExecAsync(conn, tx, """
@@ -157,7 +180,7 @@ public sealed class SqlClientStore(
                 ("@dob", m.DateOfBirth), ("@cipher", m.SsnCipher), ("@last4", m.SsnLast4));
         await AuditAsync(conn, tx, action, clientKey, caseKey, ct);
         await tx.CommitAsync(ct);
-        Log($"save: test client saved to the database ({action}, case {caseKey}, database {conn.Database})");
+        Log($"save: client saved to the database ({action}, case {caseKey}, database {conn.Database})");
     }
 
     public Task<IReadOnlyList<string>> ListFilesAsync(string clientId, CancellationToken ct = default) =>
@@ -167,7 +190,7 @@ public sealed class SqlClientStore(
     {
         await folders.DeleteClientAsync(clientId, ct);
         var folder = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(folder)) return;
+        if (!UsesDatabase(folder)) return;
         await using var conn = await OpenAsync(ct);
         await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
         if (await FindCaseAsync(conn, tx, folder, ct, forUpdate: true) is { } found)
@@ -188,7 +211,7 @@ public sealed class SqlClientStore(
     {
         var result = await folders.RenameClientAsync(clientId, newFolderName, files, ct);   // throws (nothing changed) if the folder can't move
         var from = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(from)) return result;
+        if (!UsesDatabase(from)) return result;
         await using var conn = await OpenAsync(ct);
         await using var tx = (SqlTransaction)await conn.BeginTransactionAsync(ct);
         if (await FindCaseAsync(conn, tx, from, ct, forUpdate: true) is { } found)
@@ -204,7 +227,7 @@ public sealed class SqlClientStore(
     public async Task<DateTimeOffset?> GetLastSavedAsync(string clientId, CancellationToken ct = default)
     {
         var folder = FolderNameOf(clientId);
-        if (!DevDataGuard.UsesDatabase(folder)) return await folders.GetLastSavedAsync(clientId, ct);
+        if (!UsesDatabase(folder)) return await folders.GetLastSavedAsync(clientId, ct);
         await using var conn = await OpenAsync(ct);
         return await FindCaseAsync(conn, null, folder, ct) is { } found
             ? found.UpdatedAt
@@ -246,6 +269,7 @@ public sealed class SqlClientStore(
             });
             if (value is DateOnly || (value is null && name is "@dob")) p.SqlDbType = System.Data.SqlDbType.Date;
             if (value is null && name is "@cipher") p.SqlDbType = System.Data.SqlDbType.VarBinary;
+            if (value is null && name is "@created") p.SqlDbType = System.Data.SqlDbType.DateTimeOffset;
         }
         return cmd;
     }

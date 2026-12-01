@@ -17,8 +17,13 @@ public static class DevServices
             && FuelIntake.SqlStore.SqlExperimentSettings.TryLoad(sqlPath) is { } sql)
         {
             if (sql.ApplySchema) FuelIntake.SqlStore.SqlSchema.ApplyAsync(sql.ConnectionString).GetAwaiter().GetResult();
-            services.AddSingleton<IClientStore>(new FuelIntake.SqlStore.SqlClientStore(new MemoryClientStore(), sql.ConnectionString,
-                sql.SsnProtector(), new FakeUser(), log: m => Console.WriteLine("SQL experiment: " + m)));
+            var folders = new MemoryClientStore();
+            var store = new FuelIntake.SqlStore.SqlClientStore(folders, sql.ConnectionString,
+                sql.SsnProtector(), new FakeUser(), log: m => Console.WriteLine("Database: " + m), kind: sql.Kind);
+            services.AddSingleton<IClientStore>(store);
+            services.AddSingleton<IDatabaseImport>(new FuelIntake.SqlStore.DatabaseImport(folders, store, new FakeLists(),
+                new FuelIntake.SqlStore.SqlListSource(sql.ConnectionString, new FakeUser()), "DEV database (preview)",
+                m => Console.WriteLine("Database: " + m)));
         }
         else
             services.AddSingleton<IClientStore, MemoryClientStore>();

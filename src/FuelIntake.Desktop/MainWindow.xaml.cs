@@ -28,11 +28,15 @@ public partial class MainWindow : Window
             Path.Combine(documents, new AgencySettings().ClientsRootFolderName), Dispatcher, () => this);
         var lists = new LocalListSource(dataFolder);
         services.AddSingleton<IDataFolder>(dataFolder);
-        services.AddSingleton<IListSource>(lists);
         var currentUser = new WindowsCurrentUser();
-        // EXPERIMENT (off unless sql-experiment.json exists): test clients in the DEV database instead of intake.json
-        var (clientStore, sqlLabel) = SqlExperiment.Use(new LocalFolderClientStore(dataFolder, lists), currentUser);
-        services.AddSingleton<IClientStore>(clientStore);
+        // the database (off unless a database settings file exists): see SqlExperiment
+        var activeLists = new ListSourceRef(lists);
+        var database = SqlExperiment.Use(dataFolder, new LocalFolderClientStore(dataFolder, activeLists), lists, currentUser);
+        activeLists.Target = database.Lists;
+        var sqlLabel = database.Label;
+        services.AddSingleton<IListSource>(database.Lists);
+        services.AddSingleton<IClientStore>(database.Store);
+        if (database.Import is not null) services.AddSingleton<IDatabaseImport>(database.Import);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRecentClients>(new LocalRecentClients(Path.Combine(StartupLog.AppDataFolder, "recent-clients.json")));
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets>(new LocalTestDataSets(dataFolder));

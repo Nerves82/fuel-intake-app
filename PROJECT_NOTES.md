@@ -519,3 +519,24 @@ Small deliberate changes from the workbook:
   string; CI's Linux job `sql-experiment` starts a SQL Server 2022 container for them. Elsewhere they show as skipped.
 - Not done yet: Staff/vendor/settings lists, test data sets and pending paper imports still use the folder; listing is
   still folder-driven (a database case without a folder isn't listed); no Azure firewall/Entra setup in the repo.
+
+## Moving to the database: Part 1, records and lists (2026-12-01)
+
+- Steve's direction: move client data and the app's lists to Azure SQL and stop relying on the synced SharePoint
+  folder. A local intake.json backup is fine. Done in two parts: Part 1 here (records, lists, import), Part 2 (client
+  list from the database, PDFs/scans in **Azure Blob Storage** with links in SQL, as Steve chose).
+- Settings file: `%LOCALAPPDATA%\FuelIntake\sql-experiment.json` (one laptop), or else
+  `_Fuel Intake Settings\database.json` in the client files folder (everyone using that folder: the switch-over).
+  - `"database": "DEV"`: test clients only, `ssnKey` in the file.
+  - `"database": "PROD"`: real clients only (test clients stay in intake.json), `ssnKeyVaultSecret` (the SSN key is read
+    from Azure Key Vault with the staff member's Microsoft sign-in), and no password in the connection string. A PROD
+    file with `ssnKey` or a password is refused.
+  - `"useDatabaseLists": true`: staff, vendors, agency settings and compliance standards come from `crm.AppDocument`
+    (same JSON as the files; missing lists read as the app's defaults). Test data sets stay in the folder.
+- Rules: `DataGuard` (DEV: `_TEST ` folders, test data, SSNs 000…; PROD: real clients only, no test data).
+- Import: Staff, vendors & settings → **Database** tab (only when a database is set up). Dry run first; then copies
+  every client folder's intake.json that belongs in this database and any list the database doesn't have yet. Never
+  overwrites, never deletes, leaves intake.json in place; safe to run again. Audited as `Import`; the log gets counts only.
+  Problem clients are listed on screen with the reason.
+- PROD has to be created by Steve (Entra-only, firewall to the office, backups, Defender, auditing) and approved by NEKCA IT
+  before any real client is imported.

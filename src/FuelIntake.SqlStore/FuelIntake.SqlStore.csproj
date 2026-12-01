@@ -12,6 +12,9 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
     <!-- SqlClient 6.1 pulls Pkcs 9.0.11, which has known advisories; use the patched .NET 10 one -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <!-- PROD: the SSN key is read from Azure Key Vault with the staff member's Microsoft sign-in -->
+    <PackageReference Include="Azure.Identity" Version="1.19.0" />
+    <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="4.8.0" />
   </ItemGroup>
 
   <ItemGroup>
