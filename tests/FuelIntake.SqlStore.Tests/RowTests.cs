@@ -155,6 +155,42 @@ public class RowTests
     }
 
     [Fact]
+    public void Settings_file_storage_rules()
+    {
+        var plain = SqlExperimentSettings.Parse("""{ "connectionString": "Server=x", "ssnKey": "AAAA" }""");
+        Assert.False(plain.ClientsWithoutFolders);
+        Assert.False(plain.ListsFromDatabase);
+
+        var dev = SqlExperimentSettings.Parse("""{ "connectionString": "Server=x", "ssnKey": "AAAA", "filesConnectionString": "UseDevelopmentStorage=true", "filesContainer": "client-files" }""");
+        Assert.True(dev.ClientsWithoutFolders);
+        Assert.True(dev.ListsFromDatabase);   // no folders: the lists can't stay in one either
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse("""{ "connectionString": "Server=x", "ssnKey": "AAAA", "filesConnectionString": "UseDevelopmentStorage=true" }"""));
+
+        const string cs = "Server=tcp:example.database.windows.net;Authentication=Active Directory Interactive";
+        const string vault = "https://kv.vault.azure.net/secrets/k";
+        var prod = SqlExperimentSettings.Parse($$"""{ "connectionString": "{{cs}}", "database": "PROD", "ssnKeyVaultSecret": "{{vault}}", "filesContainerUrl": "https://example.blob.core.windows.net/client-files" }""");
+        Assert.True(prod.ClientsWithoutFolders);
+        // PROD: never a storage key, and the URL is just the container
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse($$"""{ "connectionString": "{{cs}}", "database": "PROD", "ssnKeyVaultSecret": "{{vault}}", "filesConnectionString": "DefaultEndpointsProtocol=https;AccountName=x;AccountKey=AAAA", "filesContainer": "c" }"""));
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse($$"""{ "connectionString": "{{cs}}", "database": "PROD", "ssnKeyVaultSecret": "{{vault}}", "filesContainerUrl": "https://example.blob.core.windows.net/client-files?sv=2020&sig=x" }"""));
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse($$"""{ "connectionString": "{{cs}}", "database": "PROD", "ssnKeyVaultSecret": "{{vault}}", "filesContainerUrl": "http://example.blob.core.windows.net/client-files" }"""));
+    }
+
+    [Fact]
+    public void Database_client_ids()
+    {
+        var id = Guid.NewGuid();
+        Assert.Equal(id, DatabaseClientStore.CaseIdOf(DatabaseClientStore.IdOf(id)));
+        Assert.False(DatabaseClientStore.IsDatabaseId(@"C:\Clients\_TEST Sampleton, Testy"));
+        Assert.Throws<ArgumentException>(() => DatabaseClientStore.CaseIdOf("_TEST Sampleton, Testy"));
+        Assert.Equal("application/pdf", DatabaseClientStore.ContentTypeOf("Order.PDF"));
+        Assert.False(DatabaseImport.IsCopiedFile("intake.json"));
+        Assert.False(DatabaseImport.IsCopiedFile("intake.json.saving"));
+        Assert.False(DatabaseImport.IsCopiedFile(@"old scans\"));
+        Assert.True(DatabaseImport.IsCopiedFile("consent.pdf"));
+    }
+
+    [Fact]
     public void Settings_file_may_have_comments()
     {
         var s = SqlExperimentSettings.Parse("""
@@ -182,7 +218,7 @@ public class RowTests
     [Fact]
     public void Schema_scripts_are_numbered_and_split_on_go()
     {
-        Assert.Equal([1, 2], SqlSchema.Scripts.Select(x => x.Version));
+        Assert.Equal([1, 2, 3], SqlSchema.Scripts.Select(x => x.Version));
         var batches = SqlSchema.Batches("CREATE SCHEMA crm;\nGO\nCREATE TABLE crm.T (x int);\n  go  \n").ToList();
         Assert.Equal(["CREATE SCHEMA crm;", "CREATE TABLE crm.T (x int);"], batches);
     }

@@ -38,7 +38,14 @@
             Notes@(r.Notes.Count > 0 ? $" ({r.Notes.Count})" : "")
         </button>
         <button class="secondary @(Session.RulesOpen ? "on" : "")" @onclick="Session.ToggleRules" title="Show or hide the Vermont Crisis Fuel rules">Rules</button>
-        <button class="secondary" @onclick="OpenFolder" title="Open this client's folder in File Explorer">Open folder</button>
+        @if (FuelIntake.Core.Storage.ClientStorage.IsDatabaseClient(Session.Folder?.Id ?? ""))
+        {
+            <button class="secondary" @onclick="OpenFolder" title="Show copies of this client's files (PDFs, scans) in File Explorer. Changing a copy doesn't change the stored file.">Open files</button>
+        }
+        else
+        {
+            <button class="secondary" @onclick="OpenFolder" title="Open this client's folder in File Explorer">Open folder</button>
+        }
         <button class="secondary" @onclick="Session.CloseAsync">Close client</button>
         @ThemeButton
     }

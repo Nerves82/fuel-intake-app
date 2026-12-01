@@ -14,8 +14,9 @@
             <text>Copies every <strong>test</strong> client's intake.json (real clients never go to DEV),</text>
         }
         plus the staff, vendor, agency settings and compliance lists. Clients and lists already in the database are skipped;
-        nothing is overwritten or deleted, and the intake.json files stay where they are. Start with a dry run: it reads
-        everything and reports, without writing.
+        nothing is overwritten or deleted, and the client folders stay where they are (as the backup). Once clients are kept
+        without folders, each folder's files (PDFs, scans, consent forms) are copied to file storage too. Start with a dry
+        run: it reads everything and reports, without writing.
     </p>
     <div class="actions">
         <button class="secondary" disabled="@busy" @onclick="() => Run(true)">Dry run</button>
@@ -32,8 +33,12 @@
             <tbody>
                 <tr><td>Client folders looked at</td><td>@r.Folders</td></tr>
                 <tr><td>@(r.DryRun ? "Ready to copy" : "Copied")</td><td><strong>@r.Copied</strong></td></tr>
+                @if (r.CopiesFiles)
+                {
+                    <tr><td>Files (PDFs, scans, forms) @(r.DryRun ? "to copy" : "copied")</td><td>@r.FilesCopied</td></tr>
+                }
                 <tr><td>Already in the database (skipped)</td><td>@r.AlreadyInDatabase</td></tr>
-                <tr><td>No intake.json yet (nothing to copy)</td><td>@r.NoRecord</td></tr>
+                <tr><td>@(r.CopiesFiles ? "No intake.json yet (name and files copied)" : "No intake.json yet (nothing to copy)")</td><td>@r.NoRecord</td></tr>
                 <tr><td>@(Import.IsProduction ? "Test clients (stay out)" : "Real clients (stay out)")</td><td>@r.NotForThisDatabase</td></tr>
                 <tr><td>Lists @(r.DryRun ? "to copy" : "copied")</td><td>@(r.ListsCopied.Count == 0 ? "none" : string.Join(", ", r.ListsCopied))</td></tr>
                 <tr><td>Lists already in the database (kept)</td><td>@(r.ListsAlreadyThere.Count == 0 ? "none" : string.Join(", ", r.ListsAlreadyThere))</td></tr>

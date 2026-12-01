@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.26.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
     <!-- SqlClient 6.1 pulls Pkcs 9.0.11, which has known advisories; use the patched .NET 10 one -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />

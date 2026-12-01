@@ -21,18 +21,41 @@ namespace FuelIntake.SqlStore;
 /// </param>
 /// <param name="UseDatabaseLists">Staff, vendors, agency settings and compliance standards come from the database too.</param>
 /// <param name="ApplySchema">Create or upgrade the tables at start-up (needs a database admin's sign-in).</param>
+/// <param name="FilesContainerUrl">
+/// Clients without folders: the private blob container for their files (PDFs, scans, consent forms), e.g.
+/// https://nekcaprodfiles.blob.core.windows.net/client-files. Signed in with the staff member's Microsoft account.
+/// With this (or <paramref name="FilesConnectionString"/>), the client list and files come from the database and storage,
+/// not from client folders, and the lists come from the database too.
+/// </param>
+/// <param name="FilesConnectionString">DEV only: a storage connection string (Azurite on a dev machine). Holds an account key, so PROD refuses it.</param>
+/// <param name="FilesContainer">With <paramref name="FilesConnectionString"/>: the container name (made if missing).</param>
 public sealed record SqlExperimentSettings(
     string ConnectionString,
     string Database = "DEV",
     string? SsnKey = null,
     string? SsnKeyVaultSecret = null,
     bool UseDatabaseLists = false,
-    bool ApplySchema = false)
+    bool ApplySchema = false,
+    string? FilesContainerUrl = null,
+    string? FilesConnectionString = null,
+    string? FilesContainer = null)
 {
     public const string FileName = "sql-experiment.json";
     public const string TeamFileName = "database.json";
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    /// <summary>Clients live only in the database and blob storage (no client folders).</summary>
+    public bool ClientsWithoutFolders => !string.IsNullOrWhiteSpace(FilesContainerUrl) || !string.IsNullOrWhiteSpace(FilesConnectionString);
+
+    /// <summary>Staff, vendors, settings and compliance come from the database (always, once clients have no folders).</summary>
+    public bool ListsFromDatabase => UseDatabaseLists || ClientsWithoutFolders;
+
+    /// <summary>
+    /// One Microsoft sign-in for Key Vault and blob storage per run of the app (the database connection signs in through
+    /// its own driver).
+    /// </summary>
+    private static readonly Lazy<Azure.Core.TokenCredential> SignIn = new(() => new InteractiveBrowserCredential());
 
     public DatabaseKind Kind => string.Equals(Database, "PROD", StringComparison.OrdinalIgnoreCase) ? DatabaseKind.Prod : DatabaseKind.Dev;
 
@@ -61,6 +84,20 @@ public sealed record SqlExperimentSettings(
         }
         else if (string.IsNullOrWhiteSpace(s.SsnKey))
             throw new InvalidOperationException("DEV needs ssnKey (base64 of 32 random bytes).");
+
+        if (!string.IsNullOrWhiteSpace(s.FilesConnectionString))
+        {
+            if (s.Kind == DatabaseKind.Prod)
+                throw new InvalidOperationException("PROD: file storage signs in with Microsoft (filesContainerUrl), not a storage key.");
+            if (string.IsNullOrWhiteSpace(s.FilesContainer))
+                throw new InvalidOperationException("filesConnectionString needs filesContainer (the container name).");
+            if (!string.IsNullOrWhiteSpace(s.FilesContainerUrl))
+                throw new InvalidOperationException("Use filesContainerUrl or filesConnectionString, not both.");
+        }
+        if (!string.IsNullOrWhiteSpace(s.FilesContainerUrl)
+            && (!Uri.TryCreate(s.FilesContainerUrl, UriKind.Absolute, out var u) || u.Scheme != "https" || u.AbsolutePath.Trim('/').Length == 0
+                || u.AbsolutePath.Trim('/').Contains('/') || u.Query.Length > 0))
+            throw new InvalidOperationException("filesContainerUrl should look like https://<account>.blob.core.windows.net/<container>, with nothing after it.");
         return s;
     }
 
@@ -75,7 +112,7 @@ public sealed record SqlExperimentSettings(
             var parts = uri.AbsolutePath.Trim('/').Split('/');
             if (parts.Length < 2 || parts[0] != "secrets")
                 throw new InvalidOperationException("ssnKeyVaultSecret should look like https://<vault>.vault.azure.net/secrets/<name>.");
-            var client = new SecretClient(new Uri($"{uri.Scheme}://{uri.Host}"), new InteractiveBrowserCredential());
+            var client = new SecretClient(new Uri($"{uri.Scheme}://{uri.Host}"), SignIn.Value);
             var secret = await client.GetSecretAsync(parts[1], parts.Length > 2 ? parts[2] : null, ct);
             text = secret.Value.Value;
         }
@@ -85,6 +122,18 @@ public sealed record SqlExperimentSettings(
         try { key = Convert.FromBase64String(text.Trim()); }
         catch (FormatException) { throw new InvalidOperationException("The SSN key must be base64 of 32 random bytes."); }
         return new AesGcmSsnProtector(key);
+    }
+
+    /// <summary>Where clients' files are kept, or null when clients still have folders.</summary>
+    public async Task<IBlobFiles?> FilesAsync(CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(FilesConnectionString))
+        {
+            var dev = AzureBlobFiles.FromConnectionString(FilesConnectionString, FilesContainer!);
+            await dev.EnsureContainerAsync(ct);
+            return dev;
+        }
+        return string.IsNullOrWhiteSpace(FilesContainerUrl) ? null : AzureBlobFiles.FromUrl(new Uri(FilesContainerUrl), SignIn.Value);
     }
 
     /// <summary>DEV's key, without Key Vault (tests and the preview).</summary>

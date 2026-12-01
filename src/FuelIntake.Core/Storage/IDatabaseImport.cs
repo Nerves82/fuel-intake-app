@@ -11,6 +11,9 @@ public sealed record ImportProblem(string Folder, string Message);
 /// <param name="Copied">Copied now, or (dry run) ready to copy.</param>
 /// <param name="ListsCopied">Lists copied now, or (dry run) that would be: staff, vendors, settings, compliance.</param>
 /// <param name="ListsAlreadyThere">Lists the database already has: left as they are.</param>
+/// <param name="CopiesFiles">True when clients move out of their folders completely: each folder's files (PDFs, scans,
+/// consent forms) are copied too, and folders without an intake.json are copied as well (names and files).</param>
+/// <param name="FilesCopied">Files copied now, or (dry run) that would be.</param>
 public sealed record ImportReport(
     bool DryRun,
     int Folders,
@@ -20,7 +23,9 @@ public sealed record ImportReport(
     int Copied,
     IReadOnlyList<string> ListsCopied,
     IReadOnlyList<string> ListsAlreadyThere,
-    IReadOnlyList<ImportProblem> Problems);
+    IReadOnlyList<ImportProblem> Problems,
+    bool CopiesFiles = false,
+    int FilesCopied = 0);
 
 /// <summary>
 /// Copies client records (intake.json) and the shared lists from the client files folder into the database. Runs on
