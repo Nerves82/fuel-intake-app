@@ -519,3 +519,51 @@ Small deliberate changes from the workbook:
   string; CI's Linux job `sql-experiment` starts a SQL Server 2022 container for them. Elsewhere they show as skipped.
 - Not done yet: Staff/vendor/settings lists, test data sets and pending paper imports still use the folder; listing is
   still folder-driven (a database case without a folder isn't listed); no Azure firewall/Entra setup in the repo.
+
+## Moving to the database: Part 1, records and lists (2026-12-01)
+
+- Steve's direction: move client data and the app's lists to Azure SQL and stop relying on the synced SharePoint
+  folder. A local intake.json backup is fine. Done in two parts: Part 1 here (records, lists, import), Part 2 (client
+  list from the database, PDFs/scans in **Azure Blob Storage** with links in SQL, as Steve chose).
+- Settings file: `%LOCALAPPDATA%\FuelIntake\sql-experiment.json` (one laptop), or else
+  `_Fuel Intake Settings\database.json` in the client files folder (everyone using that folder: the switch-over).
+  - `"database": "DEV"`: test clients only, `ssnKey` in the file.
+  - `"database": "PROD"`: real clients only (test clients stay in intake.json), `ssnKeyVaultSecret` (the SSN key is read
+    from Azure Key Vault with the staff member's Microsoft sign-in), and no password in the connection string. A PROD
+    file with `ssnKey` or a password is refused.
+  - `"useDatabaseLists": true`: staff, vendors, agency settings and compliance standards come from `crm.AppDocument`
+    (same JSON as the files; missing lists read as the app's defaults). Test data sets stay in the folder.
+- Rules: `DataGuard` (DEV: `_TEST ` folders, test data, SSNs 000…; PROD: real clients only, no test data).
+- Import: Staff, vendors & settings → **Database** tab (only when a database is set up). Dry run first; then copies
+  every client folder's intake.json that belongs in this database and any list the database doesn't have yet. Never
+  overwrites, never deletes, leaves intake.json in place; safe to run again. Audited as `Import`; the log gets counts only.
+  Problem clients are listed on screen with the reason.
+- PROD has to be created by Steve (Entra-only, firewall to the office, backups, Defender, auditing) and approved by NEKCA IT
+  before any real client is imported.
+
+## Moving to the database: Part 2, no client folders (2026-12-01)
+
+- With file storage set in the database settings file, clients have no folders: the client list, records and files
+  all come from Azure. Without it, Part 1's behaviour is unchanged (records in SQL, files in the folder).
+  - `"filesContainerUrl": "https://<account>.blob.core.windows.net/<container>"`: a private blob container, signed in
+    with the staff member's Microsoft account (the same sign-in as Key Vault). PROD must use this.
+  - `"filesConnectionString"` + `"filesContainer"`: DEV only (Azurite or a DEV account; it holds a key, so PROD refuses it).
+  - No folders means the lists come from the database too (`useDatabaseLists` is implied).
+- Client ids are `db:{CaseId}` (`ClientStorage.IsDatabaseClient`); names can change without changing the id. A new
+  client gets its database rows straight away (empty answers until the first save). Clients that don't belong in this
+  database (DEV: real clients; PROD: practice clients) stay in the folder on this computer, as before.
+- Files: table `crm.Document` (schema 003) lists each client's files; the bytes are in blob storage as
+  `{CaseId}/{DocumentId}`, never client names. Saving a file with an existing name replaces it in the list and keeps
+  the earlier copy in storage. Opening or attaching downloads a temporary copy to `%LOCALAPPDATA%\FuelIntake\open-files`
+  (cleared at every start); "Open files" shows copies of all the client's files. Audited as `FileSaved` / `FileOpened`.
+- Delete is a soft delete (`DeletedAt`); files are kept. Rename changes the name and renames the listed files.
+- Finished paper applications put their scans in storage instead of a folder.
+- Backup: after every save on a computer, the latest record of that client is written to
+  `%LOCALAPPDATA%\FuelIntake\backup\{CaseId}.intake.protected`, encrypted for that Windows user (DPAPI). No restore
+  screen yet.
+- Import (Database tab) in this mode also copies each folder's files (not intake.json, which has SSNs in clear), and
+  folders without an intake.json (names and files). Each client is all or nothing: files are uploaded first, then the
+  record and file list go in one transaction, so a failure leaves the client out and the next run tries it again.
+  Subfolders aren't copied (listed as problems).
+- Not done yet (Part 2b): templates copied into new real clients' folders, pending paper applications and saved test data
+  sets still live in the folder; PROD settings built into the release once the Key Vault and storage names are known.

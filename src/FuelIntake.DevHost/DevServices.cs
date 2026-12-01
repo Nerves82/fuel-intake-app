@@ -17,8 +17,26 @@ public static class DevServices
             && FuelIntake.SqlStore.SqlExperimentSettings.TryLoad(sqlPath) is { } sql)
         {
             if (sql.ApplySchema) FuelIntake.SqlStore.SqlSchema.ApplyAsync(sql.ConnectionString).GetAwaiter().GetResult();
-            services.AddSingleton<IClientStore>(new FuelIntake.SqlStore.SqlClientStore(new MemoryClientStore(), sql.ConnectionString,
-                sql.SsnProtector(), new FakeUser(), log: m => Console.WriteLine("SQL experiment: " + m)));
+            var folders = new MemoryClientStore();
+            var dbLists = new FuelIntake.SqlStore.SqlListSource(sql.ConnectionString, new FakeUser());
+            void Log(string m) => Console.WriteLine("Database: " + m);
+            if (sql.FilesAsync().GetAwaiter().GetResult() is { } blobs)
+            {
+                // no client folders: list, records and files from the database and blob storage (Azurite)
+                var repo = new FuelIntake.SqlStore.CaseRepository(sql.ConnectionString, sql.SsnProtector(), () => new FakeUser().DisplayName);
+                var store = new FuelIntake.SqlStore.DatabaseClientStore(folders, repo, blobs, sql.Kind, log: Log);
+                services.AddSingleton<IClientStore>(store);
+                services.AddSingleton(new ClientStorage("the DEV database (preview)", "Real clients"));
+                services.AddSingleton<IDatabaseImport>(new FuelIntake.SqlStore.DatabaseImport(folders, store,
+                    (_, _, _) => Task.FromResult(Array.Empty<byte>()), new FakeLists(), dbLists, "DEV database and file storage (preview)", Log));
+            }
+            else
+            {
+                var store = new FuelIntake.SqlStore.SqlClientStore(folders, sql.ConnectionString, sql.SsnProtector(), new FakeUser(), log: Log, kind: sql.Kind);
+                services.AddSingleton<IClientStore>(store);
+                services.AddSingleton<IDatabaseImport>(new FuelIntake.SqlStore.DatabaseImport(folders, store, new FakeLists(), dbLists,
+                    "DEV database (preview)", Log));
+            }
         }
         else
             services.AddSingleton<IClientStore, MemoryClientStore>();
@@ -104,7 +122,7 @@ public static class DevServices
     {
         public Task<string> SaveAsync(string clientId, string fileName, byte[] content, CancellationToken ct = default) => Task.FromResult(fileName);
         public Task OpenAsync(string location, CancellationToken ct = default) => Task.CompletedTask;
-        public string LocationOf(string clientId, string fileName) => fileName;
+        public Task<string> LocateAsync(string clientId, string fileName, CancellationToken ct = default) => Task.FromResult(fileName);
     }
 
     /// <summary>The preview keeps everything in memory; it shows the folder card but can't pick a folder.</summary>

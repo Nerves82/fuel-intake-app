@@ -99,10 +99,14 @@ jobs:
           ACCEPT_EULA: "Y"
           MSSQL_SA_PASSWORD: "Ci_Only_Throwaway1!"   # container lives only for this job
         ports: ["1433:1433"]
+      blobs:
+        image: mcr.microsoft.com/azure-storage/azurite
+        ports: ["10000:10000"]
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       FUELINTAKE_TEST_SQL: "Server=localhost,1433;User Id=sa;Password=Ci_Only_Throwaway1!;TrustServerCertificate=True"
+      FUELINTAKE_TEST_BLOBS: "UseDevelopmentStorage=true"   # Azurite's built-in development account
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

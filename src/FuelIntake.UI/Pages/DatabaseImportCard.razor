@@ -1,0 +1,81 @@
+@using FuelIntake.Core.Storage
+@* Copies client records and lists from the client files folder into the database. Only shown when a database is set up. *@
+
+<section class="card">
+    <h2>Copy clients into the database</h2>
+    <p>Target: <strong>@Import.Target</strong></p>
+    <p class="note">
+        @if (Import.IsProduction)
+        {
+            <text>Copies every <strong>real</strong> client's intake.json (test clients stay out of PRODUCTION),</text>
+        }
+        else
+        {
+            <text>Copies every <strong>test</strong> client's intake.json (real clients never go to DEV),</text>
+        }
+        plus the staff, vendor, agency settings and compliance lists. Clients and lists already in the database are skipped;
+        nothing is overwritten or deleted, and the client folders stay where they are (as the backup). Once clients are kept
+        without folders, each folder's files (PDFs, scans, consent forms) are copied to file storage too. Start with a dry
+        run: it reads everything and reports, without writing.
+    </p>
+    <div class="actions">
+        <button class="secondary" disabled="@busy" @onclick="() => Run(true)">Dry run</button>
+        <button disabled="@(busy || !confirmed)" @onclick="() => Run(false)">Copy into the database</button>
+        <label><input type="checkbox" @bind="confirmed" /> I ran a dry run and checked the report</label>
+    </div>
+    @if (status is not null) { <p class="note">@status</p> }
+    @if (error is not null) { <p class="problem">@error</p> }
+
+    @if (report is { } r)
+    {
+        <h3>@(r.DryRun ? "Dry run: nothing was written" : "Copied")</h3>
+        <table class="edit">
+            <tbody>
+                <tr><td>Client folders looked at</td><td>@r.Folders</td></tr>
+                <tr><td>@(r.DryRun ? "Ready to copy" : "Copied")</td><td><strong>@r.Copied</strong></td></tr>
+                @if (r.CopiesFiles)
+                {
+                    <tr><td>Files (PDFs, scans, forms) @(r.DryRun ? "to copy" : "copied")</td><td>@r.FilesCopied</td></tr>
+                }
+                <tr><td>Already in the database (skipped)</td><td>@r.AlreadyInDatabase</td></tr>
+                <tr><td>@(r.CopiesFiles ? "No intake.json yet (name and files copied)" : "No intake.json yet (nothing to copy)")</td><td>@r.NoRecord</td></tr>
+                <tr><td>@(Import.IsProduction ? "Test clients (stay out)" : "Real clients (stay out)")</td><td>@r.NotForThisDatabase</td></tr>
+                <tr><td>Lists @(r.DryRun ? "to copy" : "copied")</td><td>@(r.ListsCopied.Count == 0 ? "none" : string.Join(", ", r.ListsCopied))</td></tr>
+                <tr><td>Lists already in the database (kept)</td><td>@(r.ListsAlreadyThere.Count == 0 ? "none" : string.Join(", ", r.ListsAlreadyThere))</td></tr>
+            </tbody>
+        </table>
+        @if (r.Problems.Count > 0)
+        {
+            <h3 class="problem">@r.Problems.Count client(s) couldn't be copied</h3>
+            <table class="edit">
+                <thead><tr><th>Folder</th><th>Why</th></tr></thead>
+                <tbody>
+                    @foreach (var p in r.Problems) { <tr><td>@p.Folder</td><td>@p.Message</td></tr> }
+                </tbody>
+            </table>
+            <p class="note">Fix these in the app (open the client, correct it, save), then run the copy again: it only adds what's missing.</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IDatabaseImport Import { get; set; } = default!;
+
+    private bool busy, confirmed;
+    private string? status, error;
+    private ImportReport? report;
+
+    private async Task Run(bool dryRun)
+    {
+        busy = true; error = null; status = dryRun ? "Reading…" : "Copying…";
+        try
+        {
+            var progress = new Progress<string>(s => { status = s; InvokeAsync(StateHasChanged); });
+            report = await Task.Run(() => Import.RunAsync(dryRun, progress));
+            status = null;
+            if (!dryRun) confirmed = false;
+        }
+        catch (Exception ex) { error = ex.Message; status = null; }
+        finally { busy = false; }
+    }
+}

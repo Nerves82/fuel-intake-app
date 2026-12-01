@@ -10,7 +10,8 @@ namespace FuelIntake.Desktop.Hosting;
 /// Paper applications waiting to be checked: "_PENDING yyyyMMdd-HHmm xxxx" folders in the client files
 /// folder, each with the scans and import.json. The "_" keeps them out of the client list.
 /// </summary>
-public sealed class LocalPendingImports(LocalDataFolder folder) : IPendingImports
+/// <param name="files">Where a finished application's scans go when its client is in the database (no folder).</param>
+public sealed class LocalPendingImports(LocalDataFolder folder, IFileOutput? files = null) : IPendingImports
 {
     public const string ImportFileName = "import.json";
     /// <summary>The built-in browser shows scans from the client files folder under this name (see MainWindow).</summary>
@@ -84,18 +85,25 @@ public sealed class LocalPendingImports(LocalDataFolder folder) : IPendingImport
     public string? ViewUrl(string id, string scanFile) =>
         $"https://{ViewHost}/{Uri.EscapeDataString(Path.GetFileName(Dir(id)))}/{Uri.EscapeDataString(Path.GetFileName(scanFile))}";
 
-    public Task FinishAsync(string id, string clientId, CancellationToken ct = default)
+    public async Task FinishAsync(string id, string clientId, CancellationToken ct = default)
     {
         var dir = Dir(id);
+        var toDatabase = SqlStore.DatabaseClientStore.IsDatabaseId(clientId);
+        if (toDatabase && files is null) throw new InvalidOperationException("The database's file storage isn't set up on this computer.");
         foreach (var file in Directory.EnumerateFiles(dir))
         {
             var name = Path.GetFileName(file);
             if (name.StartsWith(ImportFileName, StringComparison.OrdinalIgnoreCase)) continue;
-            File.Move(file, Path.Combine(clientId, UniqueName(clientId, name)));
+            if (toDatabase)
+            {
+                // a new client has no files yet; a same-named file would be listed instead (its earlier copy stays in storage)
+                await files!.SaveAsync(clientId, name, await File.ReadAllBytesAsync(file, ct), ct);
+                File.Delete(file);   // stored: the holding copy can go
+            }
+            else File.Move(file, Path.Combine(clientId, UniqueName(clientId, name)));
         }
-        Directory.Delete(dir, recursive: true); // only import.json is left; its values are now in intake.json
+        Directory.Delete(dir, recursive: true); // only import.json is left; its values are now in the client's record
         StartupLog.Write("A paper application was turned into a client");
-        return Task.CompletedTask;
     }
 
     public async Task<string?> DiscardAsync(string id, CancellationToken ct = default)

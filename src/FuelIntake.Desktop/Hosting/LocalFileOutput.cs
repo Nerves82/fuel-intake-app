@@ -30,7 +30,8 @@ public sealed class LocalFileOutput : IFileOutput
         }
     }
 
-    public string LocationOf(string clientId, string fileName) => Path.Combine(clientId, Path.GetFileName(fileName));
+    public Task<string> LocateAsync(string clientId, string fileName, CancellationToken ct = default) =>
+        Task.FromResult(Path.Combine(clientId, Path.GetFileName(fileName)));
 
     public Task OpenAsync(string location, CancellationToken ct = default)
     {

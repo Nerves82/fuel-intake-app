@@ -73,8 +73,20 @@ internal sealed class MemoryFolders : IClientStore
     public Task<DateTimeOffset?> GetLastSavedAsync(string clientId, CancellationToken ct = default) =>
         Task.FromResult<DateTimeOffset?>(Files.ContainsKey(clientId) ? Folders[clientId] : null);
 
+    /// <summary>Other files in a folder (PDFs, scans): folder -> name -> bytes. A name ending "\" is a subfolder.</summary>
+    public readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte[]>> Other = new();
+
+    public void AddFile(string folder, string name, byte[] content)
+    {
+        Folders.TryAdd(folder, DateTimeOffset.Now);
+        Other.GetOrAdd(folder, _ => new())[name] = content;
+    }
+
+    public Task<byte[]> ReadFileAsync(string folder, string name, CancellationToken ct = default) => Task.FromResult(Other[folder][name]);
+
     public Task<IReadOnlyList<string>> ListFilesAsync(string clientId, CancellationToken ct = default) =>
-        Task.FromResult<IReadOnlyList<string>>(Files.ContainsKey(clientId) ? [ClientFolders.IntakeFileName] : []);
+        Task.FromResult<IReadOnlyList<string>>((Files.ContainsKey(clientId) ? [ClientFolders.IntakeFileName] : Array.Empty<string>())
+            .Concat(Other.TryGetValue(clientId, out var o) ? o.Keys : []).ToList());
 
     public Task<ClientRenameResult> RenameClientAsync(string clientId, string newFolderName, IReadOnlyList<FileRename> files, CancellationToken ct = default)
     {

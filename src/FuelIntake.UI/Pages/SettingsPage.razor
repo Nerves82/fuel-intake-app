@@ -2,6 +2,7 @@
 @using FuelIntake.Core.Eligibility
 @using Microsoft.AspNetCore.Components.Forms
 @inject IntakeSession Session
+@inject IServiceProvider Services
 
 <main class="page">
     <h1>Staff, vendors &amp; settings</h1>
@@ -14,6 +15,10 @@
         <button class="@(tab == 4 ? "active" : "")" @onclick="() => tab = 4">Grant sources (@grants.Count(g => g.Active))</button>
         <button class="@(tab == 5 ? "active" : "")" @onclick="() => tab = 5">Compliance 🔒</button>
         <button class="@(tab == 3 ? "active" : "")" @onclick="() => tab = 3">Data folder</button>
+        @if (DatabaseImport is not null)
+        {
+            <button class="@(tab == 6 ? "active" : "")" @onclick="() => tab = 6">Database</button>
+        }
     </nav>
 
     @if (message is not null) { <p class="@(messageIsError ? "problem" : "ok")">@message</p> }
@@ -252,10 +257,17 @@
     {
         <DataFolderCard Changed="ReloadFromFolder" />
     }
+    else if (tab == 6 && DatabaseImport is not null)
+    {
+        <DatabaseImportCard Import="DatabaseImport" />
+    }
 </main>
 
 @code {
     private int tab;
+    /// <summary>Only there when a database is set up (see the desktop host).</summary>
+    private FuelIntake.Core.Storage.IDatabaseImport? DatabaseImport =>
+        Services.GetService(typeof(FuelIntake.Core.Storage.IDatabaseImport)) as FuelIntake.Core.Storage.IDatabaseImport;
     private string? message;
     private bool messageIsError;
     private List<StaffRow> staff = [];

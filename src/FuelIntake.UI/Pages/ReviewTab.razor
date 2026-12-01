@@ -260,7 +260,7 @@ else
             if (savedPdf is not null && !newPdf)
             {
                 file = savedPdf;
-                location = Output.LocationOf(Session.Folder!.Id, file);
+                location = await Output.LocateAsync(Session.Folder!.Id, file);
             }
             else
             {
