@@ -29,6 +29,10 @@ namespace FuelIntake.SqlStore;
 /// </param>
 /// <param name="FilesConnectionString">DEV only: a storage connection string (Azurite on a dev machine). Holds an account key, so PROD refuses it.</param>
 /// <param name="FilesContainer">With <paramref name="FilesConnectionString"/>: the container name (made if missing).</param>
+/// <param name="Use">
+/// <c>"PROD"</c>: use NEKCA's production database, vault and file storage, whose names are built into the app
+/// (<see cref="Production"/>). The file then needs nothing else; <c>applySchema</c> may be added (an admin's first start).
+/// </param>
 public sealed record SqlExperimentSettings(
     string ConnectionString,
     string Database = "DEV",
@@ -38,8 +42,21 @@ public sealed record SqlExperimentSettings(
     bool ApplySchema = false,
     string? FilesContainerUrl = null,
     string? FilesConnectionString = null,
-    string? FilesContainer = null)
+    string? FilesContainer = null,
+    string? Use = null)
 {
+    /// <summary>
+    /// NEKCA's production resources (names only: nothing secret). Staff sign in with their NEKCA Microsoft accounts; access
+    /// comes from the "Fuel Intake staff" Entra group. Used only when a settings file says <c>"use": "PROD"</c>.
+    /// </summary>
+    public static SqlExperimentSettings Production { get; } = new(
+        ConnectionString: "Server=tcp:nekca-prod-server.database.windows.net,1433;Database=nekca_crm_prod;" +
+                          "Authentication=Active Directory Interactive;Encrypt=True;Connection Timeout=60",
+        Database: "PROD",
+        SsnKeyVaultSecret: "https://nekca-prod-kv.vault.azure.net/secrets/fuel-ssn-key",
+        UseDatabaseLists: true,
+        FilesContainerUrl: "https://nekcaprodfiles.blob.core.windows.net/client-files");
+
     public const string FileName = "sql-experiment.json";
     public const string TeamFileName = "database.json";
 
@@ -68,6 +85,15 @@ public sealed record SqlExperimentSettings(
         SqlExperimentSettings? s;
         try { s = JsonSerializer.Deserialize<SqlExperimentSettings>(json, Options); }
         catch (JsonException ex) { throw new InvalidOperationException("The database settings file isn't valid JSON.", ex); }
+        if (s is { Use: { } use })
+        {
+            if (!string.Equals(use, "PROD", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The database settings file: \"use\" can only be \"PROD\".");
+            if (!string.IsNullOrWhiteSpace(s.ConnectionString) || s.SsnKey is not null || s.SsnKeyVaultSecret is not null
+                || s.FilesContainerUrl is not null || s.FilesConnectionString is not null)
+                throw new InvalidOperationException("The database settings file: with \"use\": \"PROD\", leave everything else out (the names are built in).");
+            return Production with { ApplySchema = s.ApplySchema };
+        }
         if (s is null || string.IsNullOrWhiteSpace(s.ConnectionString))
             throw new InvalidOperationException("The database settings file needs a connectionString.");
         if (!string.Equals(s.Database, "DEV", StringComparison.OrdinalIgnoreCase) && !string.Equals(s.Database, "PROD", StringComparison.OrdinalIgnoreCase))

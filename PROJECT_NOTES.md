@@ -567,3 +567,17 @@ Small deliberate changes from the workbook:
   Subfolders aren't copied (listed as problems).
 - Not done yet (Part 2b): templates copied into new real clients' folders, pending paper applications and saved test data
   sets still live in the folder; PROD settings built into the release once the Key Vault and storage names are known.
+
+## PROD built in, off until switched on (2026-12-01)
+
+- Steve created PROD: server `nekca-prod-server`, database `nekca_crm_prod`, Key Vault `nekca-prod-kv` with secret
+  `fuel-ssn-key` (made with PowerShell on a NEKCA laptop; the vault firewall allows only the office IP), storage account
+  `nekcaprodfiles` with container `client-files`, and the Entra group `Fuel Intake staff` (Key Vault Secrets User,
+  Storage Blob Data Contributor, db_datareader + db_datawriter).
+- These names are built into the app (`SqlExperimentSettings.Production`), but nothing uses them unless a settings file
+  says `{ "use": "PROD" }`:
+  - one laptop: `%LOCALAPPDATA%\FuelIntake\sql-experiment.json` (Steve first; add `"applySchema": true` for his first
+    start, as a database admin, to create the tables);
+  - everyone on switch-over day: `_Fuel Intake Settings\database.json` in the team folder.
+- Once a laptop is on PROD, real clients it creates or saves go to PROD. Real data waits for the DEV dry run and a
+  written OK from NEKCA IT or Steve's supervisor.

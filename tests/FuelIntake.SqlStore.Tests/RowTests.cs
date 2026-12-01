@@ -177,6 +177,26 @@ public class RowTests
     }
 
     [Fact]
+    public void Production_is_built_in_and_opt_in()
+    {
+        var prod = SqlExperimentSettings.Parse("""{ "use": "PROD" }""");
+        Assert.Equal(DatabaseKind.Prod, prod.Kind);
+        Assert.True(prod.ClientsWithoutFolders);
+        Assert.False(prod.ApplySchema);
+        Assert.Contains("nekca-prod-server.database.windows.net", prod.ConnectionString);
+        Assert.Contains("Active Directory Interactive", prod.ConnectionString);
+        Assert.True(SqlExperimentSettings.Parse("""{ "use": "prod", "applySchema": true }""").ApplySchema);
+
+        // the built-in names pass the same PROD rules as a hand-written file
+        var json = System.Text.Json.JsonSerializer.Serialize(SqlExperimentSettings.Production with { Use = null });
+        Assert.Equal(SqlExperimentSettings.Production, SqlExperimentSettings.Parse(json));
+
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse("""{ "use": "DEV" }"""));
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse("""{ "use": "PROD", "ssnKey": "AAAA" }"""));
+        Assert.Throws<InvalidOperationException>(() => SqlExperimentSettings.Parse("""{ "use": "PROD", "connectionString": "Server=x" }"""));
+    }
+
+    [Fact]
     public void Database_client_ids()
     {
         var id = Guid.NewGuid();
