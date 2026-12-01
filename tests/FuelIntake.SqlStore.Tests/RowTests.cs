@@ -119,6 +119,22 @@ public class RowTests
     }
 
     [Fact]
+    public void Settings_file_may_have_comments()
+    {
+        var s = SqlExperimentSettings.Parse("""
+            {
+              // a note for whoever opens the file
+              "connectionString": "Server=tcp:example.database.windows.net,1433;Authentication=Active Directory Interactive;",
+              "ssnKey": "AAAA",
+              "database": "DEV",
+              "applySchema": true
+            }
+            """);
+        Assert.True(s.ApplySchema);
+        Assert.Contains("Interactive", s.ConnectionString);
+    }
+
+    [Fact]
     public void Settings_ssn_key_is_checked()
     {
         var good = SqlExperimentSettings.Parse($$"""{ "connectionString": "Server=x", "ssnKey": "{{AesGcmSsnProtector.NewKey()}}" }""");
