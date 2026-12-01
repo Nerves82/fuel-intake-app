@@ -180,6 +180,30 @@
             </div>
         </section>
 
+        <section class="card">
+            <h2>Electric Pledge email</h2>
+            <p class="note">Used by <strong>Create email</strong> on the Review tab for a disconnect notice, to send the Electric
+                Pledge to the electric company (for the companies that need it emailed). Same rules as the Fuel Order email.</p>
+            <div class="grid">
+                <div class="field wide"><label for="pledge-subject">Subject</label><input id="pledge-subject" @bind="pledgeSubject" /></div>
+                <div class="field wide"><label for="pledge-body">Message</label>
+                    <textarea id="pledge-body" rows="14" @bind="pledgeBody"></textarea></div>
+            </div>
+            <details class="placeholders">
+                <summary>Words you can use</summary>
+                <table class="changes">
+                    @foreach (var (token, meaning) in FuelIntake.Core.Email.ElectricPledgeEmail.Placeholders)
+                    {
+                        <tr><td><code>@token</code></td><td>@meaning</td></tr>
+                    }
+                </table>
+            </details>
+            <div class="actions">
+                <button class="secondary" @onclick="ResetPledgeMail">Use the default wording</button>
+                @if (pledgeIsDefault) { <span class="note">Using the default wording.</span> }
+            </div>
+        </section>
+
         <div class="actions">
             <span class="spacer"></span>
             <button @onclick="SaveSettings">Save agency settings</button>
@@ -267,6 +291,8 @@
         templateFolder = s.TemplateFolder; templateFiles = string.Join("\n", s.TemplateFiles);
         mailSubject = string.IsNullOrWhiteSpace(s.FuelOrderEmailSubject) ? FuelIntake.Core.Email.FuelOrderEmail.DefaultSubject : s.FuelOrderEmailSubject;
         mailBody = string.IsNullOrWhiteSpace(s.FuelOrderEmailBody) ? FuelIntake.Core.Email.FuelOrderEmail.DefaultBody : s.FuelOrderEmailBody;
+        pledgeSubject = string.IsNullOrWhiteSpace(s.PledgeEmailSubject) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject : s.PledgeEmailSubject;
+        pledgeBody = string.IsNullOrWhiteSpace(s.PledgeEmailBody) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody : s.PledgeEmailBody;
     }
 
     private static bool PhoneOk(string? p) => string.IsNullOrWhiteSpace(p) || Phone.IsValid(p);
@@ -325,6 +351,8 @@
         // the default wording is stored as blank, so an improved default reaches everyone who didn't change it
         updated.FuelOrderEmailSubject = SameText(mailSubject, FuelIntake.Core.Email.FuelOrderEmail.DefaultSubject) ? null : mailSubject?.Trim();
         updated.FuelOrderEmailBody = SameText(mailBody, FuelIntake.Core.Email.FuelOrderEmail.DefaultBody) ? null : mailBody?.TrimEnd();
+        updated.PledgeEmailSubject = SameText(pledgeSubject, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject) ? null : pledgeSubject?.Trim();
+        updated.PledgeEmailBody = SameText(pledgeBody, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody) ? null : pledgeBody?.TrimEnd();
         await Run(() => Session.SaveSettingsAsync(updated), "Agency settings saved.");
     }
 
@@ -339,6 +367,17 @@
         mailSubject = FuelIntake.Core.Email.FuelOrderEmail.DefaultSubject;
         mailBody = FuelIntake.Core.Email.FuelOrderEmail.DefaultBody;
         Say("Default wording put back. Click Save agency settings to keep it.", false);
+    }
+
+    private string? pledgeSubject, pledgeBody;
+    private bool pledgeIsDefault => SameText(pledgeSubject, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject)
+                                    && SameText(pledgeBody, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody);
+
+    private void ResetPledgeMail()
+    {
+        pledgeSubject = FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject;
+        pledgeBody = FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody;
+        Say("Default pledge wording put back. Click Save agency settings to keep it.", false);
     }
 
     private static bool SameText(string? a, string? b) =>
