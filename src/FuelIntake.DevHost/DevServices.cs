@@ -12,7 +12,16 @@ public static class DevServices
 {
     public static void Add(IServiceCollection services, string contentRoot)
     {
-        services.AddSingleton<IClientStore, MemoryClientStore>();
+        // EXPERIMENT: FUELINTAKE_SQL_SETTINGS = path to a sql-experiment.json puts test clients in that (DEV) database
+        if (Environment.GetEnvironmentVariable("FUELINTAKE_SQL_SETTINGS") is { Length: > 0 } sqlPath
+            && FuelIntake.SqlStore.SqlExperimentSettings.TryLoad(sqlPath) is { } sql)
+        {
+            if (sql.ApplySchema) FuelIntake.SqlStore.SqlSchema.ApplyAsync(sql.ConnectionString).GetAwaiter().GetResult();
+            services.AddSingleton<IClientStore>(new FuelIntake.SqlStore.SqlClientStore(new MemoryClientStore(), sql.ConnectionString,
+                sql.SsnProtector(), new FakeUser(), log: m => Console.WriteLine("SQL experiment: " + m)));
+        }
+        else
+            services.AddSingleton<IClientStore, MemoryClientStore>();
         services.AddSingleton<IListSource, FakeLists>();
         services.AddSingleton<ICurrentUser>(new FakeUser());
         services.AddSingleton(TimeProvider.System);
