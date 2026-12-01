@@ -28,7 +28,8 @@ internal static class SqlExperiment
         catch (Exception ex)
         {
             StartupLog.Write("SQL experiment couldn't start; using intake.json as usual", ex);
-            return (folders, null);
+            // the file is there, so someone expects the database: say plainly that it isn't being used
+            return (folders, "SQL experiment NOT on: couldn't start, saving to intake.json (see the log)");
         }
     }
 }
