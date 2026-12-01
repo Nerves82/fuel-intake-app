@@ -22,6 +22,12 @@ public sealed class AgencySettings
     /// <summary>Message of the Fuel Order email; blank = the built-in default.</summary>
     public string? FuelOrderEmailBody { get; set; }
 
+    /// <summary>Subject of the Electric Pledge email to the electric company; blank = the built-in default (Email.ElectricPledgeEmail).</summary>
+    public string? PledgeEmailSubject { get; set; }
+
+    /// <summary>Message of the Electric Pledge email; blank = the built-in default.</summary>
+    public string? PledgeEmailBody { get; set; }
+
     /// <summary>A copy to change and save (the lists inside are shared, so replace them rather than editing in place).</summary>
     public AgencySettings Copy() => (AgencySettings)MemberwiseClone();
 

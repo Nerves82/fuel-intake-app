@@ -216,7 +216,11 @@ Shortcut: `/?sample=1&screen=Household`. In an offline sandbox use `-p:OfflinePr
 - Known limit: two people editing the same pending application at the same moment: last save wins.
 
 ## Fuel Order email
-- Review tab → **Email the Fuel Order to the vendor** → **Create email** (not shown for a disconnect notice).
+- Review tab → **Email the Fuel Order to the vendor** → **Create email**. For a disconnect notice the same card is
+  **Email the Electric Pledge to the electric company** (Steve, 2026-12-01: most electric companies take pledges another
+  way, but some require email, so it's always offered): To = the provider's emails from the vendor list or the
+  "Different contact for this pledge?" override on tab 5; attachment `{Initial}_{Last}_electric_pledge_{Date}.pdf`
+  (newest saved, or printed now); wording under Agency settings → Electric Pledge email (`ElectricPledgeEmail`).
   To = the vendor's emails from the vendor list (or the vendor email override on tab 5); subject and message
   from Agency settings → Fuel Order email, with built-in defaults (`FuelOrderEmail.DefaultSubject/Body`;
   stored blank while unchanged, so a better default reaches everyone). {Placeholders} are filled from the file;

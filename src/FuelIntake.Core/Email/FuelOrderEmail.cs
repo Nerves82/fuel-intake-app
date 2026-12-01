@@ -93,9 +93,13 @@ public static partial class FuelOrderEmail
     /// The newest Fuel Order PDF already in the client's folder ("J_Smith_fuel_order_11_23_26.pdf",
     /// newest by the date in its name), or null if there isn't one.
     /// </summary>
-    public static string? FindSavedPdf(IEnumerable<string> fileNames, IntakeRecord r, string dateFormat = "MM_dd_yy")
+    public static string? FindSavedPdf(IEnumerable<string> fileNames, IntakeRecord r, string dateFormat = "MM_dd_yy") =>
+        FindNewest(fileNames, r, "{Initial}_{Last}_fuel_order_", dateFormat);
+
+    /// <summary>The newest "{prefix}{date}.pdf" in the client's folder, by the date in its name.</summary>
+    internal static string? FindNewest(IEnumerable<string> fileNames, IntakeRecord r, string prefixPattern, string dateFormat)
     {
-        var prefix = PacketCatalog.ExpandFileName("{Initial}_{Last}_fuel_order_", r.Client.FirstName, r.Client.LastName, default);
+        var prefix = PacketCatalog.ExpandFileName(prefixPattern, r.Client.FirstName, r.Client.LastName, default);
         return fileNames
             .Where(f => f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
             .Select(f => (File: f, Date: DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(f)[prefix.Length..].Split(' ')[0],
@@ -153,7 +157,7 @@ public static partial class FuelOrderEmail
         return string.Join("\r\n", lines).Trim();
     }
 
-    private static string OneLine(string s) => Regex.Replace(Regex.Replace(s, @"\s+", " "), @"( - )+$", "").Trim().Trim('-').Trim();
+    internal static string OneLine(string s) => Regex.Replace(Regex.Replace(s, @"\s+", " "), @"( - )+$", "").Trim().Trim('-').Trim();
 
     [GeneratedRegex(@"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")]
     private static partial Regex EmailPattern();

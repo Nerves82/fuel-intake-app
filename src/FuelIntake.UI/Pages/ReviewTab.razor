@@ -66,13 +66,16 @@ else
     }
 }
 
-@if (Session.Record!.Application.CrisisType?.Trim() != CrisisTypes.DisconnectNotice)
-{
-    var rec = Session.Record!;
-    var draft = FuelOrderEmail.Build(rec, calc, Session.Settings);
-    var problems = FuelOrderEmail.Problems(rec, calc);
+@{
+    var mrec = Session.Record!;
+    var draft = Pledge ? ElectricPledgeEmail.Build(mrec, calc, Session.Settings) : FuelOrderEmail.Build(mrec, calc, Session.Settings);
+    var problems = Pledge ? ElectricPledgeEmail.Problems(mrec, calc) : FuelOrderEmail.Problems(mrec, calc);
     <section class="card fuel-email">
-        <h2>Email the Fuel Order to the vendor</h2>
+        <h2>@(Pledge ? "Email the Electric Pledge to the electric company" : "Email the Fuel Order to the vendor")</h2>
+        @if (Pledge)
+        {
+            <p class="note">Most electric companies take pledges another way; use this when one needs it emailed.</p>
+        }
         @if (problems.Count > 0)
         {
             <ul class="problems">@foreach (var p in problems) { <li class="warning">@p</li> }</ul>
@@ -80,7 +83,7 @@ else
         else
         {
             <table class="changes mail-summary">
-                <tr><td>To</td><td>@(rec.IsTestData ? "(left blank: this is test data, don't send it to the vendor)" : string.Join("; ", draft.To))</td></tr>
+                <tr><td>To</td><td>@(mrec.IsTestData ? $"(left blank: this is test data, don't send it to the {(Pledge ? "electric company" : "vendor")})" : string.Join("; ", draft.To))</td></tr>
                 <tr><td>Subject</td><td>@draft.Subject</td></tr>
                 <tr><td>Attachment</td>
                     <td>
@@ -90,12 +93,12 @@ else
                         }
                         else
                         {
-                            <span>@FuelOrderEmail.PdfFileName(rec, Session.Today, Session.Settings.FileDateFormat)
+                            <span>@PdfFileName(mrec)
                                 <span class="note">(made now from tab 5 and saved to the client's folder)</span></span>
                         }
                         @if (savedPdf is not null)
                         {
-                            <label class="check-line small"><input type="checkbox" @bind="newPdf" /> Make a new Fuel Order PDF (the order changed since @savedPdf was saved)</label>
+                            <label class="check-line small"><input type="checkbox" @bind="newPdf" /> Make a new @(Pledge ? "Electric Pledge" : "Fuel Order") PDF (the @(Pledge ? "pledge" : "order") changed since @savedPdf was saved)</label>
                         }
                     </td></tr>
             </table>
@@ -228,9 +231,21 @@ else
     private string? savedPdf, mailMessage;
     private bool newPdf, mailBusy, mailError;
 
+    /// <summary>A disconnect notice: the email sends the Electric Pledge to the electric company, not a Fuel Order.</summary>
+    private bool Pledge => Session.Record!.Application.CrisisType?.Trim() == CrisisTypes.DisconnectNotice;
+
+    private string PdfFileName(IntakeRecord rec) => Pledge
+        ? ElectricPledgeEmail.PdfFileName(rec, Session.Today, Session.Settings.FileDateFormat)
+        : FuelOrderEmail.PdfFileName(rec, Session.Today, Session.Settings.FileDateFormat);
+
     protected override async Task OnInitializedAsync()
     {
-        try { savedPdf = FuelOrderEmail.FindSavedPdf(await Session.ClientFilesAsync(), Session.Record!, Session.Settings.FileDateFormat); }
+        try
+        {
+            var files = await Session.ClientFilesAsync();
+            savedPdf = Pledge ? ElectricPledgeEmail.FindSavedPdf(files, Session.Record!, Session.Settings.FileDateFormat)
+                              : FuelOrderEmail.FindSavedPdf(files, Session.Record!, Session.Settings.FileDateFormat);
+        }
         catch (Exception) { savedPdf = null; } // can't list the folder: a new PDF will be made
     }
 
@@ -249,15 +264,15 @@ else
             }
             else
             {
-                file = FuelOrderEmail.PdfFileName(rec, Session.Today, Session.Settings.FileDateFormat);
+                file = PdfFileName(rec);
                 var context = new PrintContext(rec, Session.Calc!, Session.Settings, Session.Today);
-                var html = await Renderer.RenderAsync(context, [FormId.FuelOrder], Path.GetFileNameWithoutExtension(file));
+                var html = await Renderer.RenderAsync(context, [Pledge ? FormId.ElectricPledge : FormId.FuelOrder], Path.GetFileNameWithoutExtension(file));
                 var pdf = await Printer.PrintAsync(html);
                 location = await Output.SaveAsync(Session.Folder!.Id, file, pdf);
                 file = Path.GetFileName(location);
                 savedPdf = file; newPdf = false;
             }
-            var draft = FuelOrderEmail.Build(rec, Session.Calc!, Session.Settings);
+            var draft = Pledge ? ElectricPledgeEmail.Build(rec, Session.Calc!, Session.Settings) : FuelOrderEmail.Build(rec, Session.Calc!, Session.Settings);
             if (rec.IsTestData) draft = draft with { To = [] };
             var opened = await Mail.ComposeAsync(draft, location, route);
             mailMessage = opened.Attached
