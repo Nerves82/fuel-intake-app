@@ -627,3 +627,23 @@ Small deliberate changes from the workbook:
   GoEngage upload list.
 - `ClientDocuments`: only real PDFs ("%PDF-" header), up to 50 MB each; never replaces a file already there (saving
   does replace, so the name gets " (2)", " (3)"…; characters Windows doesn't allow become "_"). Originals untouched.
+
+## GoEngage upload packs (2026-12-02)
+
+- Steve: Prepare for upload should group and name the PDFs the way the supervisor wants, like the print packets, as a
+  saved setting for everyone. The supervisor's checklist ("GoEngage upload: scan and combine into these 4 PDF packets"):
+  Intake Form Package `f_lastname_signed_intake_mm_dd_yy` (GoEngage intake printout; paper intake only if backup used),
+  Consent Forms Pack `f_lastname_fa_consent_forms_26/27` (NEKCA Consent, Partners Release, 3SquaresVT Release, Stmt of
+  Understanding), Application Forms Pack `f_lastname_fuel_assistance_mm_dd_yy` (Application, ACCESS, Income/Expense,
+  extra docs, Fuel Order/Pledge), Invoice Packet `f_lastname_invoice_packet_mm_dd_yy` (vendor invoice, signed GoEngage
+  profile, Fuel Order, signed page if profile unsigned).
+- `AgencySettings.UploadPacks` (`UploadPack`: name, "contains" text, file name pattern, document keywords, "extra
+  docs" flag, forms made fresh, Fuel Order/Pledge flag); defaults = those four (`UploadPacks.Nekca()`), so settings saved
+  before keep working. Edited under Settings → Agency settings → GoEngage upload packs. An empty list = the old
+  behaviour (copy the client's PDFs one by one). `{Season}` = "26-27" (a season starts in July; "/" can't be in a
+  file name).
+- Print tab: a grid of the client's (non-staff-only) PDFs × packs, ticked from each pack's words (the "extra docs"
+  pack takes what matches nothing); staff change ticks or leave a pack out. Each pack = its documents (by name) then
+  its fresh forms, combined with PDFsharp 6.2 (MIT, `src/FuelIntake.Pdf`, tests in `tests/FuelIntake.Pdf.Tests`) and
+  saved under its file name in the upload folder. A document that can't be combined (password-protected, not
+  really a PDF) goes in the folder on its own, with a note.

@@ -31,6 +31,7 @@
     <ProjectReference Include="..\FuelIntake.UI\FuelIntake.UI.csproj" />
     <ProjectReference Include="..\FuelIntake.Core\FuelIntake.Core.csproj" />
     <ProjectReference Include="..\FuelIntake.Scanning\FuelIntake.Scanning.csproj" />
+    <ProjectReference Include="..\FuelIntake.Pdf\FuelIntake.Pdf.csproj" />
     <ProjectReference Include="..\FuelIntake.SqlStore\FuelIntake.SqlStore.csproj" />
   </ItemGroup>
 

@@ -209,6 +209,49 @@
             </div>
         </section>
 
+        <section class="card upload-packs">
+            <h2>GoEngage upload packs</h2>
+            <p class="note">How <strong>Prepare for upload</strong> (Print tab) combines and names the PDFs for GoEngage, for everyone.
+                Each pack becomes one PDF: the client's documents whose names contain its words (staff can change the ticks on the
+                Print tab), then any forms the app makes fresh. Staff-only forms can't be in a pack. With no packs, the client's PDFs
+                are uploaded one by one as they are. File name codes: <code>{Initial}</code> <code>{First}</code> <code>{Last}</code>
+                <code>{Date}</code> <code>{Season}</code> (e.g. 26-27).</p>
+            @for (var i = 0; i < packRows.Count; i++)
+            {
+                var n = i; var row = packRows[i];
+                <fieldset class="pack-row">
+                    <legend>@(string.IsNullOrWhiteSpace(row.Name) ? $"Pack {n + 1}" : row.Name)</legend>
+                    <div class="grid">
+                        <div class="field"><label for="pk-name-@n">Name</label><input id="pk-name-@n" @bind="row.Name" /></div>
+                        <div class="field wide"><label for="pk-pattern-@n">File name</label><input id="pk-pattern-@n" @bind="row.Pattern" placeholder="{Initial}_{Last}_invoice_packet_{Date}" /></div>
+                        <div class="field wide"><label for="pk-contains-@n">Contains (for staff)</label><input id="pk-contains-@n" @bind="row.Contains" /></div>
+                        <div class="field wide"><label for="pk-words-@n">Client's documents whose names contain (commas between)</label>
+                            <input id="pk-words-@n" @bind="row.Keywords" placeholder="invoice, profile" /></div>
+                    </div>
+                    <label class="check-line small"><input type="checkbox" @bind="row.Other" /> Also documents that match no pack's words (extra docs)</label>
+                    <div class="pack-forms">
+                        <span class="note">Forms the app makes fresh for it:</span>
+                        @foreach (var f in FuelIntake.Core.Uploads.UploadPacks.AllowedForms)
+                        {
+                            var form = f.ToString();
+                            <label class="check-line small"><input type="checkbox" checked="@row.Forms.Contains(form)"
+                                @onchange="e => { if (e.Value is true) row.Forms.Add(form); else row.Forms.Remove(form); }" /> @FuelIntake.Core.Packets.PacketCatalog.Title(f)</label>
+                        }
+                        <label class="check-line small"><input type="checkbox" @bind="row.FuelOrPledge" /> Fuel Order or Electric Pledge (whichever applies)</label>
+                    </div>
+                    <div class="actions">
+                        <button class="link" disabled="@(n == 0)" @onclick="() => MovePack(n, -1)">Move up</button>
+                        <button class="link" disabled="@(n == packRows.Count - 1)" @onclick="() => MovePack(n, 1)">Move down</button>
+                        <button class="link" @onclick="() => packRows.RemoveAt(n)">Remove</button>
+                    </div>
+                </fieldset>
+            }
+            <div class="actions">
+                <button class="secondary" @onclick="() => packRows.Add(new())">+ Add pack</button>
+                <button class="secondary" @onclick="ResetPacks">Put back NEKCA's 4 packets</button>
+            </div>
+        </section>
+
         <section class="card">
             <h2>State of Vermont</h2>
             <p class="note">For the state's forms and the emails staff send to the state (the Expedited Seasonal Fuel Request).</p>
@@ -352,6 +395,7 @@
         pledgeSubject = string.IsNullOrWhiteSpace(s.PledgeEmailSubject) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject : s.PledgeEmailSubject;
         pledgeBody = string.IsNullOrWhiteSpace(s.PledgeEmailBody) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody : s.PledgeEmailBody;
         capName = s.CapName; officeLocation = s.OfficeLocation; officeFax = Phone.Format(s.OfficeFax);
+        packRows = s.UploadPacks.Select(PackRow.From).ToList();
         stateContacts = s.StateContacts.Select(c => new StateContactRow { Name = c.Name, Emails = c.Emails }).ToList();
         esfSubject = string.IsNullOrWhiteSpace(s.ExpeditedEmailSubject) ? FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultSubject : s.ExpeditedEmailSubject;
         esfBody = string.IsNullOrWhiteSpace(s.ExpeditedEmailBody) ? FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultBody : s.ExpeditedEmailBody;
@@ -415,6 +459,7 @@
         updated.FuelOrderEmailBody = SameText(mailBody, FuelIntake.Core.Email.FuelOrderEmail.DefaultBody) ? null : mailBody?.TrimEnd();
         updated.PledgeEmailSubject = SameText(pledgeSubject, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject) ? null : pledgeSubject?.Trim();
         updated.PledgeEmailBody = SameText(pledgeBody, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody) ? null : pledgeBody?.TrimEnd();
+        updated.UploadPacks = packRows.Where(r => !string.IsNullOrWhiteSpace(r.Name) || !string.IsNullOrWhiteSpace(r.Pattern)).Select(r => r.ToPack()).ToList();
         updated.CapName = Blank(capName);
         updated.OfficeLocation = Blank(officeLocation);
         updated.OfficeFax = Blank(officeFax);
@@ -436,6 +481,52 @@
         mailSubject = FuelIntake.Core.Email.FuelOrderEmail.DefaultSubject;
         mailBody = FuelIntake.Core.Email.FuelOrderEmail.DefaultBody;
         Say("Default wording put back. Click Save agency settings to keep it.", false);
+    }
+
+    // GoEngage upload packs, edited as rows (keywords as one line)
+    private List<PackRow> packRows = [];
+
+    private sealed class PackRow
+    {
+        public string? Name { get; set; }
+        public string? Contains { get; set; }
+        public string? Pattern { get; set; }
+        public string? Keywords { get; set; }
+        public bool Other { get; set; }
+        public bool FuelOrPledge { get; set; }
+        public HashSet<string> Forms { get; } = [];
+
+        public static PackRow From(FuelIntake.Core.Uploads.UploadPack p)
+        {
+            var r = new PackRow { Name = p.Name, Contains = p.Contains, Pattern = p.FileNamePattern, Keywords = string.Join(", ", p.DocumentKeywords),
+                                  Other = p.OtherDocuments, FuelOrPledge = p.AddsFuelOrderOrPledge };
+            r.Forms.UnionWith(p.Forms);
+            return r;
+        }
+
+        public FuelIntake.Core.Uploads.UploadPack ToPack() => new()
+        {
+            Name = Name?.Trim() ?? "",
+            Contains = string.IsNullOrWhiteSpace(Contains) ? null : Contains.Trim(),
+            FileNamePattern = Pattern?.Trim() ?? "",
+            DocumentKeywords = (Keywords ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
+            OtherDocuments = Other,
+            Forms = FuelIntake.Core.Uploads.UploadPacks.AllowedForms.Select(f => f.ToString()).Where(Forms.Contains).ToList(),
+            AddsFuelOrderOrPledge = FuelOrPledge,
+        };
+    }
+
+    private void MovePack(int i, int by)
+    {
+        var row = packRows[i];
+        packRows.RemoveAt(i);
+        packRows.Insert(i + by, row);
+    }
+
+    private void ResetPacks()
+    {
+        packRows = FuelIntake.Core.Uploads.UploadPacks.Nekca().Select(PackRow.From).ToList();
+        Say("NEKCA's 4 packets put back. Click Save agency settings to keep them.", false);
     }
 
     private string? capName, officeLocation, officeFax, esfSubject, esfBody;

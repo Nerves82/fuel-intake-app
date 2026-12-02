@@ -54,6 +54,7 @@ public partial class MainWindow : Window
         services.AddSingleton<IEmailComposer>(new EmailComposer(Dispatcher));
         var uploads = new LocalUploadFolders();
         services.AddSingleton<FuelIntake.Core.Uploads.IUploadFolders>(uploads);
+        services.AddSingleton<FuelIntake.Core.Uploads.IPdfMerger, FuelIntake.Pdf.PdfSharpMerger>();
         // GoEngage upload copies someone forgot to delete on an earlier day
         _ = Task.Run(async () =>
         {

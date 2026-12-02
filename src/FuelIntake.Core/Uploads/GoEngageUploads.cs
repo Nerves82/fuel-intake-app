@@ -44,14 +44,17 @@ public static class GoEngageUploads
                  .Order(StringComparer.OrdinalIgnoreCase).ToList();
 }
 
+/// <summary>A file to put in the upload folder: a copy of a file on this computer, or a PDF made for the upload.</summary>
+public sealed record UploadFile(string Name, string? Source, byte[]? Content);
+
 /// <summary>The upload folders, on this computer (desktop: in Documents).</summary>
 public interface IUploadFolders
 {
     /// <summary>
-    /// Makes (or empties) the folder and copies the files into it: each is a path on this computer and the name to give
-    /// the copy. The originals aren't touched. Returns the folder's location.
+    /// Makes (or empties) the folder and puts the files in it (copies of files on this computer, or made PDFs).
+    /// The originals aren't touched. Returns the folder's location.
     /// </summary>
-    Task<string> FillAsync(string folderName, IReadOnlyList<(string Source, string Name)> files, CancellationToken ct = default);
+    Task<string> FillAsync(string folderName, IReadOnlyList<UploadFile> files, CancellationToken ct = default);
 
     /// <summary>The folder's location if it's there, else null.</summary>
     Task<string?> FindAsync(string folderName, CancellationToken ct = default);
