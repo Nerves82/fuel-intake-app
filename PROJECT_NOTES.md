@@ -647,3 +647,20 @@ Small deliberate changes from the workbook:
   its fresh forms, combined with PDFsharp 6.2 (MIT, `src/FuelIntake.Pdf`, tests in `tests/FuelIntake.Pdf.Tests`) and
   saved under its file name in the upload folder. A document that can't be combined (password-protected, not
   really a PDF) goes in the folder on its own, with a note.
+
+## Application status (2026-12-02)
+
+- Steve: a status for each application, shown while it's open and in the clients list; the list of statuses is
+  editable like staff and vendors. `ApplicationSection.Status`; agency-wide `AgencySettings.Statuses` (Settings →
+  **Statuses** tab: add, rename, reorder, remove; starting list `ApplicationStatuses.Defaults()`). Picked in the header
+  next to the client's name; a coloured badge in the clients list (`StatusBadge`, colour by place in the list).
+  A status removed from the list stays on the applications that have it, shown as "… · not in the list".
+
+## TODO
+
+- **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and
+  electric provider) by name. If that vendor is later removed from the vendor list, the application keeps the name,
+  but nothing looks it up any more: tab 5 says "Not on the vendor list: contact details won't fill in", the Fuel
+  Order / Pledge print without the vendor's phone, email and address, and the Fuel Order email needs the address typed
+  on tab 5. Options: keep removed vendors as "inactive" (hidden from pickers, still found for old applications,
+  like grant sources' Active tick), or copy the vendor's details into the application when it's picked.

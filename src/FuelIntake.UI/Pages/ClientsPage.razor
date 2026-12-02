@@ -128,7 +128,7 @@
                     <li>
                         <button class="link" @onclick="() => Session.OpenAsync(c)">@c.DisplayName</button>
                         @if (c.DisplayName.StartsWith(ClientFolders.TestPrefix)) { <span class="badge test">TEST</span> }
-                        <ComplianceTag Badge="@BadgeOf(c)" />
+                        <ComplianceTag Badge="@BadgeOf(c)" /><StatusTag Badge="@StatusOf(c)" />
                         <span class="note" title="@at.ToLocalTime().ToString("MMM d, yyyy h:mm tt")">opened @Ago(at)</span>
                     </li>
                 }
@@ -198,7 +198,7 @@
                         <button class="link" @onclick="() => Session.OpenAsync(c)">@c.DisplayName</button>
                         @if (c.DisplayName.StartsWith(ClientFolders.TestPrefix)) { <span class="badge test">TEST</span> }
                         @if (!c.HasIntake) { <span class="badge">no intake yet</span> }
-                        <ComplianceTag Badge="@BadgeOf(c)" />
+                        <ComplianceTag Badge="@BadgeOf(c)" /><StatusTag Badge="@StatusOf(c)" />
                         <span class="note">@c.LastModified?.ToLocalTime().ToString("MMM d, yyyy")</span>
                     </li>
                 }
@@ -310,6 +310,8 @@
     // compliance badges: read in the background so the list shows at once
     private readonly Dictionary<string, FuelIntake.Core.Compliance.ComplianceBadge?> badges = new(StringComparer.OrdinalIgnoreCase);
     private FuelIntake.Core.Compliance.ComplianceBadge? BadgeOf(ClientFolderInfo c) => badges.GetValueOrDefault(c.Id);
+    private readonly Dictionary<string, FuelIntake.Core.Status.StatusBadge?> statuses = new(StringComparer.OrdinalIgnoreCase);
+    private FuelIntake.Core.Status.StatusBadge? StatusOf(ClientFolderInfo c) => statuses.GetValueOrDefault(c.Id);
 
     private async Task LoadBadges()
     {
@@ -319,8 +321,8 @@
             for (var i = 0; i < list.Count; i += 8)
             {
                 var batch = list.Skip(i).Take(8).ToList();
-                var found = await Task.WhenAll(batch.Select(c => Session.BadgeAsync(c)));
-                for (var j = 0; j < batch.Count; j++) badges[batch[j].Id] = found[j];
+                var found = await Task.WhenAll(batch.Select(c => Session.TagsAsync(c)));
+                for (var j = 0; j < batch.Count; j++) { badges[batch[j].Id] = found[j].Compliance; statuses[batch[j].Id] = found[j].Status; }
                 await InvokeAsync(StateHasChanged);
             }
         }

@@ -1,0 +1,9 @@
+@* An application's status as a badge (clients list). Colour follows its place in Settings → Statuses. *@
+@if (Badge is { } b)
+{
+    <span class="badge status @(b.Unknown ? "unknown" : $"st-{b.Color}")" title="@(b.Unknown ? "This status isn't in Settings → Statuses any more" : "Status")">@b.Label</span>
+}
+
+@code {
+    [Parameter] public FuelIntake.Core.Status.StatusBadge? Badge { get; set; }
+}

@@ -243,22 +243,31 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
     /// the file changes; works out the badge from the current compliance settings each time. Null when no
     /// standard applies or the file can't be read.
     /// </summary>
-    public async Task<FuelIntake.Core.Compliance.ComplianceBadge?> BadgeAsync(ClientFolderInfo c)
+    public async Task<FuelIntake.Core.Compliance.ComplianceBadge?> BadgeAsync(ClientFolderInfo c) =>
+        FuelIntake.Core.Compliance.ComplianceBadge.For(await PeekAsync(c), Compliance);
+
+    /// <summary>The client's compliance and status badges for the clients list (one read of the record, cached).</summary>
+    public async Task<(FuelIntake.Core.Compliance.ComplianceBadge? Compliance, FuelIntake.Core.Status.StatusBadge? Status)> TagsAsync(ClientFolderInfo c)
+    {
+        var r = await PeekAsync(c);
+        return (FuelIntake.Core.Compliance.ComplianceBadge.For(r, Compliance), FuelIntake.Core.Status.StatusBadge.For(r, Settings));
+    }
+
+    /// <summary>A client's record for the list's tags: the open one, a cached read while unchanged, or a fresh read.</summary>
+    private async Task<IntakeRecord?> PeekAsync(ClientFolderInfo c)
     {
         if (!c.HasIntake) return null;
-        if (Folder is not null && Record is not null && string.Equals(Folder.Id, c.Id, StringComparison.OrdinalIgnoreCase))
-            return FuelIntake.Core.Compliance.ComplianceBadge.For(Record, Compliance);
+        if (Folder is not null && Record is not null && string.Equals(Folder.Id, c.Id, StringComparison.OrdinalIgnoreCase)) return Record;
         (DateTimeOffset? Modified, IntakeRecord? Record) hit;
         lock (badgeCache)
-            if (badgeCache.TryGetValue(c.Id, out hit) && hit.Modified == c.LastModified)
-                return FuelIntake.Core.Compliance.ComplianceBadge.For(hit.Record, Compliance);
+            if (badgeCache.TryGetValue(c.Id, out hit) && hit.Modified == c.LastModified) return hit.Record;
         IntakeRecord? r = null;
         await badgeGate.WaitAsync();
         try { r = await store.LoadAsync(c.Id); }
-        catch { /* unreadable: no badge (opening it shows the problem) */ }
+        catch { /* unreadable: no tags (opening it shows the problem) */ }
         finally { badgeGate.Release(); }
         lock (badgeCache) badgeCache[c.Id] = (c.LastModified, r);
-        return FuelIntake.Core.Compliance.ComplianceBadge.For(r, Compliance);
+        return r;
     }
 
     private async Task RememberAsync(ClientFolderInfo folder)

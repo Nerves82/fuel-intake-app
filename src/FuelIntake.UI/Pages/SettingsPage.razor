@@ -13,6 +13,7 @@
         <button class="@(tab == 1 ? "active" : "")" @onclick="() => tab = 1">Vendors (@vendors.Count)</button>
         <button class="@(tab == 2 ? "active" : "")" @onclick="() => tab = 2">Agency settings</button>
         <button class="@(tab == 4 ? "active" : "")" @onclick="() => tab = 4">Grant sources (@grants.Count(g => g.Active))</button>
+        <button class="@(tab == 7 ? "active" : "")" @onclick="() => tab = 7">Statuses (@statusRows.Count)</button>
         <button class="@(tab == 5 ? "active" : "")" @onclick="() => tab = 5">Compliance 🔒</button>
         <button class="@(tab == 3 ? "active" : "")" @onclick="() => tab = 3">Data folder</button>
         @if (DatabaseImport is not null)
@@ -338,6 +339,40 @@
             </div>
         </section>
     }
+    else if (tab == 7)
+    {
+        <section class="card">
+            <h2>Application statuses</h2>
+            <p class="note">Staff pick one in the header while an application is open, and it shows as a badge in the clients list.
+                The order here is the order they're offered in (and sets their colours). Removing or renaming a status doesn't change
+                applications that already have it: they keep it, marked "not in the list", until someone picks another.</p>
+            <table class="edit statuses">
+                <thead><tr><th>Status</th><th>Shows as</th><th></th></tr></thead>
+                <tbody>
+                    @for (var i = 0; i < statusRows.Count; i++)
+                    {
+                        var n = i; var row = statusRows[i];
+                        <tr>
+                            <td><input @bind="row.Name" placeholder="e.g. Waiting on client" aria-label="Status name" /></td>
+                            <td><span class="badge status st-@(n % FuelIntake.Core.Status.ApplicationStatuses.Colors)">@(string.IsNullOrWhiteSpace(row.Name) ? "…" : row.Name)</span></td>
+                            <td class="narrow">
+                                <button class="link" disabled="@(n == 0)" @onclick="() => MoveStatus(n, -1)">Up</button>
+                                <button class="link" disabled="@(n == statusRows.Count - 1)" @onclick="() => MoveStatus(n, 1)">Down</button>
+                                <button class="link danger" @onclick="() => statusRows.RemoveAt(n)">Remove</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (statusRows.Count == 0) { <p class="note">No statuses: the header's status picker will be empty.</p> }
+            <div class="actions">
+                <button class="secondary" @onclick="() => statusRows.Add(new())">+ Add status</button>
+                <button class="secondary" @onclick="ResetStatuses">Use the starting list</button>
+                <span class="spacer"></span>
+                <button @onclick="SaveStatuses">Save statuses</button>
+            </div>
+        </section>
+    }
     else if (tab == 5)
     {
         <CompliancePanel />
@@ -381,6 +416,7 @@
     private void LoadFromSession()
     {
         grants = Session.Settings.GrantSources.Select(GrantRow.From).ToList();
+        statusRows = Session.Settings.Statuses.Select(n => new StatusRow { Name = n }).ToList();
         staff = Session.Staff.Members.Select(StaffRow.From).ToList();
         vendors = Session.Vendors.Vendors.Select(VendorRow.From).ToList();
         var s = Session.Settings;
@@ -561,6 +597,35 @@
 
     private static bool SameText(string? a, string? b) =>
         string.Equals((a ?? "").Replace("\r\n", "\n").Trim(), (b ?? "").Replace("\r\n", "\n").Trim(), StringComparison.Ordinal);
+
+    // Application statuses
+    private List<StatusRow> statusRows = [];
+
+    private sealed class StatusRow
+    {
+        public string? Name { get; set; }
+    }
+
+    private void MoveStatus(int i, int by)
+    {
+        var row = statusRows[i];
+        statusRows.RemoveAt(i);
+        statusRows.Insert(i + by, row);
+    }
+
+    private void ResetStatuses()
+    {
+        statusRows = FuelIntake.Core.Status.ApplicationStatuses.Defaults().Select(n => new StatusRow { Name = n }).ToList();
+        Say("Starting list put back. Click Save statuses to keep it.", false);
+    }
+
+    private async Task SaveStatuses()
+    {
+        var updated = Session.Settings.Copy();
+        updated.Statuses = FuelIntake.Core.Status.ApplicationStatuses.Clean(statusRows.Select(r => r.Name));
+        await Run(() => Session.SaveSettingsAsync(updated), "Statuses saved.");
+        statusRows = Session.Settings.Statuses.Select(n => new StatusRow { Name = n }).ToList();
+    }
 
     private async Task SaveGrants()
     {

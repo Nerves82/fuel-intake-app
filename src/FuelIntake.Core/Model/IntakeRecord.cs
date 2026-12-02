@@ -186,6 +186,9 @@ public sealed class ApplicationSection
     /// <summary>The compliance standard picked on the Review tab; blank = the one linked to the grant source.</summary>
     public string? ComplianceStandard { get; set; }
 
+    /// <summary>Where the application stands: one of Settings → Statuses (Status.ApplicationStatuses), picked in the header.</summary>
+    public string? Status { get; set; }
+
     public bool AaaOnBehalf { get; set; }
     public bool AfterHours { get; set; }
     public bool SecondCrisis { get; set; }

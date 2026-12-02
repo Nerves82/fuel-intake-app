@@ -16,6 +16,19 @@
             @if (r.IsTestData) { <span class="badge test">TEST</span> }
             @Session.Calc?.ClientFullName
         </div>
+        var st = FuelIntake.Core.Status.StatusBadge.For(r, Session.Settings);
+        <select class="status-pick @(st is null ? "none" : st.Unknown ? "unknown" : $"st-{st.Color}")" aria-label="Application status"
+                title="Where this application stands (the list is in Settings → Statuses)" value="@(r.Application.Status ?? "")" @onchange="SetStatus">
+            <option value="">Status…</option>
+            @foreach (var name in Session.Settings.Statuses)
+            {
+                <option value="@name">@name</option>
+            }
+            @if (st is { Unknown: true })
+            {
+                <option value="@st.Name">@st.Name (not in the list)</option>
+            }
+        </select>
         <div class="save-state">
             @if (Session.SaveConflict)
             {
@@ -67,6 +80,14 @@
 </header>
 
 @code {
+    private void SetStatus(ChangeEventArgs e)
+    {
+        if (Session.Record is not { } r) return;
+        var v = e.Value?.ToString();
+        r.Application.Status = string.IsNullOrWhiteSpace(v) ? null : v;
+        Session.Changed();
+    }
+
     /// <summary>"0.1.29" from "0.1.29 (a1b2c3d)".</summary>
     private string ShortVersion => Host.AppVersion.Split(' ', '+')[0];
 

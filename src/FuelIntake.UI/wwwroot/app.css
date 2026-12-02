@@ -426,3 +426,27 @@ ul.issues .rule-help { margin-left: 6px; }
 .pack-row { border: 1px solid var(--line, #ccc); border-radius: 6px; margin: .6rem 0; padding: .4rem .8rem .2rem; }
 .pack-row legend { font-weight: 600; padding: 0 .3rem; }
 .pack-forms { display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: center; margin: .3rem 0; }
+
+/* Application status (Settings → Statuses): badge in the clients list, picker in the header */
+.badge.status { border-radius: 999px; font-weight: 600; }
+.badge.status.unknown, .status-pick.unknown { background: transparent; border: 1px dashed currentColor; }
+.badge.status.st-0, .status-pick.st-0 { background: #dbe8ff; color: #1d3f7a; }
+.badge.status.st-1, .status-pick.st-1 { background: #fff1c7; color: #6b4d00; }
+.badge.status.st-2, .status-pick.st-2 { background: #e9dcff; color: #4b2a85; }
+.badge.status.st-3, .status-pick.st-3 { background: #d4f2ef; color: #0f5751; }
+.badge.status.st-4, .status-pick.st-4 { background: #dcf3d8; color: #24601c; }
+.badge.status.st-5, .status-pick.st-5 { background: #ffe0cc; color: #7a3a10; }
+.badge.status.st-6, .status-pick.st-6 { background: #d9eef9; color: #134c66; }
+.badge.status.st-7, .status-pick.st-7 { background: #e4e4e4; color: #333; }
+.badge.status.st-8, .status-pick.st-8 { background: #ffd9de; color: #7d1d2b; }
+.status-pick { border-radius: 999px; padding: .15rem .6rem; font-weight: 600; border: 1px solid transparent; max-width: 16rem; }
+.status-pick.none { background: transparent; border-color: var(--line, #bbb); font-weight: 400; }
+:root[data-theme="dark"] .badge.status.st-0, :root[data-theme="dark"] .status-pick.st-0 { background: #1b3145; color: #a3cff3; }
+:root[data-theme="dark"] .badge.status.st-1, :root[data-theme="dark"] .status-pick.st-1 { background: #3d3217; color: #f2d78a; }
+:root[data-theme="dark"] .badge.status.st-2, :root[data-theme="dark"] .status-pick.st-2 { background: #2f2445; color: #cdb6f5; }
+:root[data-theme="dark"] .badge.status.st-3, :root[data-theme="dark"] .status-pick.st-3 { background: #173b38; color: #9be0d8; }
+:root[data-theme="dark"] .badge.status.st-4, :root[data-theme="dark"] .status-pick.st-4 { background: #1d3a1a; color: #a9dd9f; }
+:root[data-theme="dark"] .badge.status.st-5, :root[data-theme="dark"] .status-pick.st-5 { background: #45291a; color: #f4b98e; }
+:root[data-theme="dark"] .badge.status.st-6, :root[data-theme="dark"] .status-pick.st-6 { background: #16323f; color: #9fd3ee; }
+:root[data-theme="dark"] .badge.status.st-7, :root[data-theme="dark"] .status-pick.st-7 { background: #333; color: #ddd; }
+:root[data-theme="dark"] .badge.status.st-8, :root[data-theme="dark"] .status-pick.st-8 { background: #45202a; color: #f3a7b3; }

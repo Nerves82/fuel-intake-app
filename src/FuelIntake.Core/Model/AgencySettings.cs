@@ -55,6 +55,9 @@ public sealed class AgencySettings
     /// </summary>
     public List<Uploads.UploadPack> UploadPacks { get; set; } = Uploads.UploadPacks.Nekca();
 
+    /// <summary>The statuses staff pick for an application (Settings → Statuses), in order.</summary>
+    public List<string> Statuses { get; set; } = Status.ApplicationStatuses.Defaults();
+
     /// <summary>A copy to change and save (the lists inside are shared, so replace them rather than editing in place).</summary>
     public AgencySettings Copy() => (AgencySettings)MemberwiseClone();
 
