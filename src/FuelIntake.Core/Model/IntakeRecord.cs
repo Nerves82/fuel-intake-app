@@ -33,6 +33,7 @@ public sealed class IntakeRecord
     public FuelElectricSection FuelElectric { get; set; } = new();
     /// <summary>Answers only the state's 201SF Eligibility Review asks (its own tab, shown by the compliance standard).</summary>
     public StateReviewSection StateReview { get; set; } = new();
+    public ExpeditedSeasonalFuel Expedited { get; set; } = new();
 }
 
 /// <summary>Tab 1 "Application &amp; staff".</summary>
@@ -444,4 +445,17 @@ public sealed class StatePay
     public decimal? HourlyRate { get; set; }
     public decimal? Gross { get; set; }
     public decimal? Tips { get; set; }
+}
+
+/// <summary>
+/// The state's Expedited Seasonal Fuel Request cover form (Rev 11/15): sent with the 201SF (or the client's Seasonal
+/// Fuel status) to an Economic Services District Office.
+/// </summary>
+public sealed class ExpeditedSeasonalFuel
+{
+    /// <summary>The district office it goes to: a State of Vermont contact's name from Settings.</summary>
+    public string? DistrictOffice { get; set; }
+
+    /// <summary>SF Application Status (ChoiceLists.SfStatus).</summary>
+    public string? SfStatus { get; set; }
 }

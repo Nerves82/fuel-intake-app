@@ -598,3 +598,22 @@ Small deliberate changes from the workbook:
   Interactive" is routed to it (`SqlAuthenticationProvider`). Tokens are kept in the Windows credential cache (encrypted
   for that Windows user); which account it was is kept in `%LOCALAPPDATA%\FuelIntake\signin-account.json` (no secrets).
   Later starts are silent until Microsoft asks again. Delete that file to sign in as someone else.
+
+## Expedited Seasonal Fuel (2026-12-02)
+
+- Steve: an "expedited seasonal fuel" layer: the state's **Expedited Seasonal Fuel Request** cover form (Rev 11/15-Final)
+  plus the 201SF, emailed to the state. Its own compliance standard; one PDF; state email addresses in Settings.
+- Built-in standard **Expedited Seasonal Fuel** (`ComplianceSettings.ExpeditedSeasonalFuel()`): the 201SF standard's
+  required fields plus `expedited.districtOffice` and `expedited.sfStatus`; extra tabs **Expedited Seasonal Fuel**
+  and **VT Eligibility Review**. In the defaults; saved settings add it in Settings → Compliance
+  (**+ Add built-in: Expedited Seasonal Fuel**).
+- The cover form is redrawn (`Printing/Forms/ExpeditedSeasonalFuelForm.razor`) from a photo of the state's copy:
+  TO district office (picked on the tab), From = staff, CAP / Office Location / FAX from Settings, PHONE = staff
+  phone, DATE = today, Applicant's name and SS# (member 1), the SF status boxes, the note, the grey box and the
+  Collaborative Processing Notes. Swap in the state's own file if it turns up (then fill it like the 201SF).
+- Settings → Agency settings → **State of Vermont**: CAP name (default NEKCA), office location, office fax, the list
+  of state contacts (name + email addresses, e.g. each ESD district office), and the email's subject/message.
+- The tab's **Create email**: To = the picked office's addresses; one PDF
+  `{Initial}_{Last}_expedited_seasonal_fuel_{Date}.pdf` = the cover, plus the 201SF when the status is
+  "201SF Attached". The SSN is only on the cover in the PDF, never in the message. Print tab pack: "Expedited
+  Seasonal Fuel Request (state cover + 201SF)". Forms print in `FormId` order, so the cover's id comes before the 201SF's.

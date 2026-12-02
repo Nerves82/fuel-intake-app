@@ -28,6 +28,27 @@ public sealed class AgencySettings
     /// <summary>Message of the Electric Pledge email; blank = the built-in default.</summary>
     public string? PledgeEmailBody { get; set; }
 
+    /// <summary>The agency on state forms ("CAP:" on the Expedited Seasonal Fuel Request).</summary>
+    public string? CapName { get; set; } = "NEKCA";
+
+    /// <summary>The Crisis Fuel office ("Office Location:" on state forms), e.g. St. Johnsbury.</summary>
+    public string? OfficeLocation { get; set; }
+
+    /// <summary>The office fax number for state forms.</summary>
+    public string? OfficeFax { get; set; }
+
+    /// <summary>
+    /// State of Vermont contacts staff email from the app (e.g. each Economic Services District Office), with their
+    /// email addresses. The Expedited Seasonal Fuel Request goes to the one picked on the client.
+    /// </summary>
+    public List<Contacts.StateContact> StateContacts { get; set; } = [];
+
+    /// <summary>Subject of the Expedited Seasonal Fuel Request email; blank = the built-in default (Email.ExpeditedSeasonalFuelEmail).</summary>
+    public string? ExpeditedEmailSubject { get; set; }
+
+    /// <summary>Message of the Expedited Seasonal Fuel Request email; blank = the built-in default.</summary>
+    public string? ExpeditedEmailBody { get; set; }
+
     /// <summary>A copy to change and save (the lists inside are shared, so replace them rather than editing in place).</summary>
     public AgencySettings Copy() => (AgencySettings)MemberwiseClone();
 

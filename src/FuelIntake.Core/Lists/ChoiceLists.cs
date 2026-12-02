@@ -100,6 +100,12 @@ public static class ChoiceLists
     public static readonly IReadOnlyList<string> RentProgram = ["Section 8", "Public housing", "Subsidized housing", "Other"];
 
     /// <summary>201SF question 13.</summary>
+    /// <summary>"SF Application Status" on the Expedited Seasonal Fuel Request.</summary>
+    public static readonly IReadOnlyList<string> SfStatus = [SfAttached, "SF Pending", "SF Active", "SF Closed", "SF Denied"];
+
+    /// <summary>The status that sends the 201SF along with the request.</summary>
+    public const string SfAttached = "201SF Attached";
+
     public static readonly IReadOnlyList<string> PayFrequency = ["Weekly", "Twice a month", "Every two weeks", "Monthly", "Other"];
 
     /// <summary>Citizenship or immigration status: the five boxes on the state's 201SF.</summary>

@@ -1,0 +1,132 @@
+@* Expedited Seasonal Fuel: the state's cover form (district office, SF status) and the email that sends it, with the
+   201SF, to the district office. Shown when the client's compliance standard adds this tab. *@
+@inject IntakeSession Session
+@inject PacketRenderer Renderer
+@inject IPdfPrinter Printer
+@inject FuelIntake.Core.Storage.IFileOutput Output
+@inject IEmailComposer Mail
+@using FuelIntake.Core.Lists
+@using FuelIntake.Core.Email
+@using FuelIntake.Core.Packets
+@using FuelIntake.UI.Printing
+@{
+    var r = Session.Record!; var x = r.Expedited; var s = Session.Settings;
+    var offices = s.StateContacts.Select(c => c.Name).ToList();
+    var draft = ExpeditedSeasonalFuelEmail.Build(r, Session.Calc!, s, Session.Today);
+    var problems = ExpeditedSeasonalFuelEmail.Problems(r, s);
+}
+
+<h1>Expedited Seasonal Fuel</h1>
+<p class="lead">The state's <strong>Expedited Seasonal Fuel Request</strong> cover form, sent with the 201SF to the Economic Services
+    District Office. The worker, CAP, office, phone and fax come from the staff list and Settings.</p>
+<p class="note warn">Crisis Fuel applications taken over the phone that need an SF Eligibility Review can't be expedited: Seasonal Fuel
+    needs an application signed by the client.</p>
+
+<Section Title="Request">
+    <SelectBox Label="District office it goes to" @bind-Value="x.DistrictOffice" Options="offices" Path="expedited.districtOffice"
+               Hint="@(offices.Count == 0 ? "Add the district offices and their emails under Settings → Agency settings → State of Vermont." : null)" />
+    <RadioGroup Label="SF application status" @bind-Value="x.SfStatus" Options="ChoiceLists.SfStatus" Path="expedited.sfStatus"
+                Hint="&quot;201SF Attached&quot; puts the 201SF (VT Eligibility Review) behind the cover in the PDF." />
+</Section>
+
+<section class="card fuel-email">
+    <h2>Email the request to the state</h2>
+    @if (problems.Count > 0)
+    {
+        <ul class="problems">@foreach (var p in problems) { <li class="warning">@p</li> }</ul>
+    }
+    else
+    {
+        <table class="changes mail-summary">
+            <tr><td>To</td><td>@(r.IsTestData ? "(left blank: this is test data, don't send it to the state)" : string.Join("; ", draft.To))</td></tr>
+            <tr><td>Subject</td><td>@draft.Subject</td></tr>
+            <tr><td>Attachment</td>
+                <td>
+                    @if (savedPdf is not null && !newPdf)
+                    {
+                        <span>@savedPdf <span class="note">(already with the client's files)</span></span>
+                    }
+                    else
+                    {
+                        <span>@ExpeditedSeasonalFuelEmail.PdfFileName(r, Session.Today, s.FileDateFormat)
+                            <span class="note">(made now: @string.Join(" + ", ExpeditedSeasonalFuelEmail.Forms(r).Select(PacketCatalog.Title)))</span></span>
+                    }
+                    @if (savedPdf is not null)
+                    {
+                        <label class="check-line small"><input type="checkbox" @bind="newPdf" /> Make a new PDF (something changed since @savedPdf was saved)</label>
+                    }
+                </td></tr>
+        </table>
+        <details>
+            <summary>Message</summary>
+            <pre class="mail-body">@draft.Body</pre>
+        </details>
+        <p class="note">The client's SSN is only on the cover form in the PDF, not in the message. The email opens for you to check and
+            send; nothing is sent automatically. Change the wording under
+            <button class="link" @onclick="() => { Session.SettingsTab = 2; Session.Go(Screen.Settings); }">Staff, vendors &amp; settings → Agency settings</button>.</p>
+        <div class="actions">
+            <button disabled="@busy" @onclick="() => CreateEmail(EmailRoute.Auto)">@(busy ? "Working…" : "Create email")</button>
+            <button class="secondary" disabled="@busy" @onclick="() => CreateEmail(EmailRoute.OutlookWeb)"
+                    title="For the new Outlook: opens a new message in Outlook on the web, and the folder with the PDF to drag in">Use Outlook on the web</button>
+            <button class="secondary" disabled="@busy" @onclick="SavePdfOnly">Save the PDF only</button>
+        </div>
+    }
+    @if (message is not null) { <p class="@(error ? "problem" : "ok")">@message</p> }
+</section>
+
+@code {
+    private string? savedPdf, message;
+    private bool newPdf, busy, error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { savedPdf = ExpeditedSeasonalFuelEmail.FindSavedPdf(await Session.ClientFilesAsync(), Session.Record!, Session.Settings.FileDateFormat); }
+        catch (Exception) { savedPdf = null; } // can't list the files: a new PDF will be made
+    }
+
+    /// <summary>The saved request PDF (or a new one, made from the cover and, when attached, the 201SF): its location and name.</summary>
+    private async Task<(string Location, string File)> PdfAsync(bool forceNew)
+    {
+        var rec = Session.Record!;
+        await Session.SaveAsync();
+        if (savedPdf is not null && !newPdf && !forceNew)
+            return (await Output.LocateAsync(Session.Folder!.Id, savedPdf), savedPdf);
+        var file = ExpeditedSeasonalFuelEmail.PdfFileName(rec, Session.Today, Session.Settings.FileDateFormat);
+        var context = new PrintContext(rec, Session.Calc!, Session.Settings, Session.Today);
+        var html = await Renderer.RenderAsync(context, ExpeditedSeasonalFuelEmail.Forms(rec), Path.GetFileNameWithoutExtension(file));
+        var location = await Output.SaveAsync(Session.Folder!.Id, file, await Printer.PrintAsync(html));
+        savedPdf = Path.GetFileName(location); newPdf = false;
+        return (location, savedPdf);
+    }
+
+    private async Task SavePdfOnly()
+    {
+        busy = true; message = null; error = false;
+        try
+        {
+            var (location, file) = await PdfAsync(forceNew: true);
+            message = $"Saved {file}.";
+            await Output.OpenAsync(location);
+        }
+        catch (Exception ex) { error = true; message = "Couldn't save the PDF: " + ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task CreateEmail(EmailRoute route)
+    {
+        busy = true; message = null; error = false;
+        try
+        {
+            var rec = Session.Record!;
+            var (location, file) = await PdfAsync(forceNew: false);
+            var draft = ExpeditedSeasonalFuelEmail.Build(rec, Session.Calc!, Session.Settings, Session.Today);
+            if (rec.IsTestData) draft = draft with { To = [] };
+            var opened = await Mail.ComposeAsync(draft, location, route);
+            message = opened.Attached
+                ? $"Opened in {opened.How} with {file} attached. Check it and press Send."
+                : $"Opened in {opened.How}. The PDF can't be attached this way: drag {file} from the folder window that opened into the email, then send.";
+        }
+        catch (Exception ex) { error = true; message = "Couldn't create the email: " + ex.Message; }
+        finally { busy = false; }
+    }
+}

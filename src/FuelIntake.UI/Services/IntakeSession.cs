@@ -8,7 +8,7 @@ using FuelIntake.Core.Validation;
 namespace FuelIntake.UI.Services;
 
 /// <summary>Which screen is showing.</summary>
-public enum Screen { Clients, Client, Household, Application, IncomeExpenses, FuelElectric, Review, Print, Check, Settings, Verify, StateReview }
+public enum Screen { Clients, Client, Household, Application, IncomeExpenses, FuelElectric, Review, Print, Check, Settings, Verify, StateReview, ExpeditedSF }
 
 /// <summary>
 /// The open client and everything the screens share: the record, calculated values, lists,

@@ -4,7 +4,7 @@ using FuelIntake.Core.Lists;
 namespace FuelIntake.Core.Packets;
 
 /// <summary>The printable forms, in packet (workbook tab) order.</summary>
-public enum FormId { CoverSheet, GoEngageData, IntakePage1, IntakePage2, Application, Access, IncomeExpense, FuelOrder, ElectricPledge, EligibilityReview201SF }
+public enum FormId { CoverSheet, GoEngageData, IntakePage1, IntakePage2, Application, Access, IncomeExpense, FuelOrder, ElectricPledge, ExpeditedSeasonalFuel, EligibilityReview201SF }
 
 /// <summary>A ready-made packet from the Print Packets screen.</summary>
 /// <param name="Name">Shown in the picker.</param>
@@ -34,9 +34,14 @@ public static class PacketCatalog
     public static readonly PacketDefinition EligibilityReview = new(
         "Vermont Fuel Assistance Eligibility Review (201SF)", "{Initial}_{Last}_201SF_{Date}", [FormId.EligibilityReview201SF]);
 
+    /// <summary>The state's Expedited Seasonal Fuel Request cover form with the 201SF behind it.</summary>
+    public static readonly PacketDefinition ExpeditedSeasonalFuel = new(
+        "Expedited Seasonal Fuel Request (state cover + 201SF)", "{Initial}_{Last}_expedited_seasonal_fuel_{Date}",
+        [FormId.ExpeditedSeasonalFuel, FormId.EligibilityReview201SF]);
+
     public static readonly PacketDefinition All = new("All forms", "{Initial}_{Last}_all_forms_{Date}", AllForms, StaffOnly: true);
 
-    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, All];
+    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, All];
 
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";
@@ -61,6 +66,7 @@ public static class PacketCatalog
         FormId.FuelOrder => "Fuel Order",
         FormId.ElectricPledge => "Electric Pledge",
         FormId.EligibilityReview201SF => "201SF Eligibility Review (state form)",
+        FormId.ExpeditedSeasonalFuel => "Expedited Seasonal Fuel Request (state cover)",
         _ => f.ToString(),
     };
 

@@ -209,6 +209,52 @@
             </div>
         </section>
 
+        <section class="card">
+            <h2>State of Vermont</h2>
+            <p class="note">For the state's forms and the emails staff send to the state (the Expedited Seasonal Fuel Request).</p>
+            <div class="grid">
+                <div class="field"><label for="cap-name">CAP (agency)</label><input id="cap-name" @bind="capName" /></div>
+                <div class="field"><label for="office-loc">Office location</label><input id="office-loc" @bind="officeLocation" placeholder="e.g. St. Johnsbury" /></div>
+                <div class="field"><label for="office-fax">Office fax</label><input id="office-fax" @bind="officeFax" /></div>
+            </div>
+            <h3>State contacts</h3>
+            <p class="note">Each Economic Services District Office (or other state office) staff email, with its address(es). Staff pick
+                one on the client's <strong>Expedited Seasonal Fuel</strong> tab.</p>
+            <table class="changes state-contacts">
+                <tr><th>Name</th><th>Email address(es)</th><th></th></tr>
+                @foreach (var row in stateContacts)
+                {
+                    var current = row;
+                    <tr>
+                        <td><input @bind="current.Name" placeholder="e.g. ESD St. Johnsbury District Office" aria-label="Contact name" /></td>
+                        <td><input @bind="current.Emails" placeholder="name@vermont.gov" aria-label="Email addresses" /></td>
+                        <td><button class="link" @onclick="() => stateContacts.Remove(current)">Remove</button></td>
+                    </tr>
+                }
+            </table>
+            <div class="actions"><button class="secondary" @onclick="() => stateContacts.Add(new())">+ Add state contact</button></div>
+
+            <h3>Expedited Seasonal Fuel email</h3>
+            <div class="grid">
+                <div class="field wide"><label for="esf-subject">Subject</label><input id="esf-subject" @bind="esfSubject" /></div>
+                <div class="field wide"><label for="esf-body">Message</label>
+                    <textarea id="esf-body" rows="12" @bind="esfBody"></textarea></div>
+            </div>
+            <details class="placeholders">
+                <summary>Words you can use</summary>
+                <table class="changes">
+                    @foreach (var (token, meaning) in FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.Placeholders)
+                    {
+                        <tr><td><code>@token</code></td><td>@meaning</td></tr>
+                    }
+                </table>
+            </details>
+            <div class="actions">
+                <button class="secondary" @onclick="ResetEsfMail">Use the default wording</button>
+                @if (esfIsDefault) { <span class="note">Using the default wording.</span> }
+            </div>
+        </section>
+
         <div class="actions">
             <span class="spacer"></span>
             <button @onclick="SaveSettings">Save agency settings</button>
@@ -305,6 +351,10 @@
         mailBody = string.IsNullOrWhiteSpace(s.FuelOrderEmailBody) ? FuelIntake.Core.Email.FuelOrderEmail.DefaultBody : s.FuelOrderEmailBody;
         pledgeSubject = string.IsNullOrWhiteSpace(s.PledgeEmailSubject) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject : s.PledgeEmailSubject;
         pledgeBody = string.IsNullOrWhiteSpace(s.PledgeEmailBody) ? FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody : s.PledgeEmailBody;
+        capName = s.CapName; officeLocation = s.OfficeLocation; officeFax = Phone.Format(s.OfficeFax);
+        stateContacts = s.StateContacts.Select(c => new StateContactRow { Name = c.Name, Emails = c.Emails }).ToList();
+        esfSubject = string.IsNullOrWhiteSpace(s.ExpeditedEmailSubject) ? FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultSubject : s.ExpeditedEmailSubject;
+        esfBody = string.IsNullOrWhiteSpace(s.ExpeditedEmailBody) ? FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultBody : s.ExpeditedEmailBody;
     }
 
     private static bool PhoneOk(string? p) => string.IsNullOrWhiteSpace(p) || Phone.IsValid(p);
@@ -365,6 +415,13 @@
         updated.FuelOrderEmailBody = SameText(mailBody, FuelIntake.Core.Email.FuelOrderEmail.DefaultBody) ? null : mailBody?.TrimEnd();
         updated.PledgeEmailSubject = SameText(pledgeSubject, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultSubject) ? null : pledgeSubject?.Trim();
         updated.PledgeEmailBody = SameText(pledgeBody, FuelIntake.Core.Email.ElectricPledgeEmail.DefaultBody) ? null : pledgeBody?.TrimEnd();
+        updated.CapName = Blank(capName);
+        updated.OfficeLocation = Blank(officeLocation);
+        updated.OfficeFax = Blank(officeFax);
+        updated.StateContacts = stateContacts.Where(c => !string.IsNullOrWhiteSpace(c.Name))
+            .Select(c => new FuelIntake.Core.Contacts.StateContact(c.Name!.Trim(), Blank(c.Emails))).ToList();
+        updated.ExpeditedEmailSubject = SameText(esfSubject, FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultSubject) ? null : esfSubject?.Trim();
+        updated.ExpeditedEmailBody = SameText(esfBody, FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultBody) ? null : esfBody?.TrimEnd();
         await Run(() => Session.SaveSettingsAsync(updated), "Agency settings saved.");
     }
 
@@ -378,6 +435,25 @@
     {
         mailSubject = FuelIntake.Core.Email.FuelOrderEmail.DefaultSubject;
         mailBody = FuelIntake.Core.Email.FuelOrderEmail.DefaultBody;
+        Say("Default wording put back. Click Save agency settings to keep it.", false);
+    }
+
+    private string? capName, officeLocation, officeFax, esfSubject, esfBody;
+    private List<StateContactRow> stateContacts = [];
+
+    private sealed class StateContactRow
+    {
+        public string? Name { get; set; }
+        public string? Emails { get; set; }
+    }
+
+    private bool esfIsDefault => SameText(esfSubject, FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultSubject)
+                                 && SameText(esfBody, FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultBody);
+
+    private void ResetEsfMail()
+    {
+        esfSubject = FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultSubject;
+        esfBody = FuelIntake.Core.Email.ExpeditedSeasonalFuelEmail.DefaultBody;
         Say("Default wording put back. Click Save agency settings to keep it.", false);
     }
 

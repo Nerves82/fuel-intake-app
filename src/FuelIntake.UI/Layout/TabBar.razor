@@ -36,6 +36,7 @@
         Screen.IncomeExpenses => "Income & Expenses",
         Screen.FuelElectric => "Fuel & Electric",
         Screen.StateReview => FuelIntake.Core.Compliance.InputTabs.Vermont201SFTitle,
+        Screen.ExpeditedSF => FuelIntake.Core.Compliance.InputTabs.ExpeditedSFTitle,
         _ => "",
     };
 
@@ -43,6 +44,7 @@
     public static Screen? ScreenOf(string tabId) => tabId switch
     {
         FuelIntake.Core.Compliance.InputTabs.Vermont201SF => Screen.StateReview,
+        FuelIntake.Core.Compliance.InputTabs.ExpeditedSF => Screen.ExpeditedSF,
         _ => null,
     };
 

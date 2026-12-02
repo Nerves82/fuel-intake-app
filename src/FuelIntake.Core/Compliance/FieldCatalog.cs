@@ -91,6 +91,7 @@ public static partial class FieldCatalog
         "incomeExpenses" => "Income & Expenses",
         "fuelElectric" => "Fuel & Electric",
         "stateReview" => "VT Eligibility Review (201SF)",
+        "expedited" => "Expedited Seasonal Fuel Request",
         _ => Humanize(key),
     };
 
@@ -106,6 +107,7 @@ public static partial class FieldCatalog
         "incomeExpenses" => "Income & Expenses",
         "fuelElectric" => "Fuel & Electric",
         "stateReview" => InputTabs.Vermont201SFTitle,
+        "expedited" => InputTabs.ExpeditedSFTitle,
         _ => "Client",
     };
 
