@@ -193,4 +193,30 @@ public sealed class LocalFilePicker(System.Windows.Threading.Dispatcher dispatch
             var ok = w is null ? dialog.ShowDialog() : dialog.ShowDialog(w);
             return ok == true ? dialog.FileNames : [];
         }).Task;
+
+    public async Task<IReadOnlyList<FuelIntake.Core.Documents.PickedFile>> PickPdfsAsync(CancellationToken ct = default)
+    {
+        var paths = await dispatcher.InvokeAsync<string[]>(() =>
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose PDF documents to add to this client",
+                Filter = "PDF documents|*.pdf",
+                Multiselect = true,
+            };
+            var w = owner();
+            var ok = w is null ? dialog.ShowDialog() : dialog.ShowDialog(w);
+            return ok == true ? dialog.FileNames : [];
+        }).Task;
+        var files = new List<FuelIntake.Core.Documents.PickedFile>();
+        foreach (var p in paths)
+        {
+            // read only: the original stays where it is
+            await using var stream = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy, ct);
+            files.Add(new(Path.GetFileName(p), copy.ToArray()));
+        }
+        return files;
+    }
 }

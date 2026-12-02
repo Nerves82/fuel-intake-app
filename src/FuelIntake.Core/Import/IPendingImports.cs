@@ -39,4 +39,7 @@ public interface IFilePicker
 {
     bool CanPick { get; }
     Task<IReadOnlyList<string>> PickScansAsync(CancellationToken ct = default);
+
+    /// <summary>PDFs to add to a client (several allowed), read in. Empty when staff cancel.</summary>
+    Task<IReadOnlyList<Documents.PickedFile>> PickPdfsAsync(CancellationToken ct = default);
 }

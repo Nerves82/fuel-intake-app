@@ -111,6 +111,8 @@ public static class DevServices
     {
         public bool CanPick => false;
         public Task<IReadOnlyList<string>> PickScansAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<string>>([]);
+        public Task<IReadOnlyList<FuelIntake.Core.Documents.PickedFile>> PickPdfsAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<FuelIntake.Core.Documents.PickedFile>>([]);
     }
 
     private sealed class NoEmail : IEmailComposer

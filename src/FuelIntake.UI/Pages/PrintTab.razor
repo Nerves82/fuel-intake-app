@@ -7,6 +7,7 @@
 @inject IPdfPrinter Printer
 @inject IFileOutput Output
 @inject FuelIntake.Core.Uploads.IUploadFolders Uploads
+@inject FuelIntake.Core.Import.IFilePicker Picker
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -71,6 +72,35 @@
     {
         <p><button class="link" @onclick="() => Output.OpenAsync(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
     }
+</section>
+
+<section class="card client-docs">
+    <h2>Client documents</h2>
+    <p class="note">The client's PDFs: saved packets, scans and documents added here. <strong>Add PDF documents</strong> copies PDFs
+        from this computer (proof of income, a disconnect notice, a signed page…) into the client's files; the originals stay
+        where they are, and a file with the same name as one already here is added as "name (2)".</p>
+    @if (docs is null)
+    {
+        <p class="note">Looking at the client's files…</p>
+    }
+    else if (docs.Count == 0)
+    {
+        <p class="note">No PDFs yet.</p>
+    }
+    else
+    {
+        <ul class="upload-list doc-list">
+            @foreach (var d in docs)
+            {
+                var name = d;
+                <li>@name <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button></li>
+            }
+        </ul>
+    }
+    <div class="actions">
+        <button class="secondary" disabled="@(docBusy || !Picker.CanPick)" @onclick="AddDocs">@(docBusy ? "Adding…" : "Add PDF documents…")</button>
+    </div>
+    @if (docMessage is not null) { <p class="@(docError ? "problem" : "ok")">@docMessage</p> }
 </section>
 
 <section class="card goengage-upload">
@@ -139,18 +169,54 @@
     private string ClientName => $"{Session.Record!.Client.FirstName?.Trim()} {Session.Record.Client.LastName?.Trim()}".Trim();
     private string UploadName => FuelIntake.Core.Uploads.GoEngageUploads.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName);
 
+    // Client documents
+    private IReadOnlyList<string>? docs;
+    private string? docMessage;
+    private bool docBusy, docError;
+
+    private async Task AddDocs()
+    {
+        docBusy = true; docMessage = null; docError = false;
+        try
+        {
+            var picked = await Picker.PickPdfsAsync();
+            if (picked.Count == 0) return;
+            var plan = FuelIntake.Core.Documents.ClientDocuments.PlanAdd(picked, await Session.ClientFilesAsync());
+            var added = new List<string>();
+            foreach (var (file, saveAs) in plan.Add)
+            {
+                await Output.SaveAsync(Session.Folder!.Id, saveAs, file.Content);
+                added.Add(saveAs);
+            }
+            await LoadUploadsAsync();
+            docMessage = (added.Count == 0 ? "Nothing added." : $"Added {string.Join(", ", added)}.")
+                + (plan.Skipped.Count == 0 ? "" : $" Skipped {string.Join("; ", plan.Skipped)}.");
+            docError = added.Count == 0;
+        }
+        catch (Exception ex) { docError = true; docMessage = "Couldn't add the documents: " + ex.Message; }
+        finally { docBusy = false; }
+    }
+
+    private async Task OpenDoc(string name)
+    {
+        docMessage = null; docError = false;
+        try { await Output.OpenAsync(await Output.LocateAsync(Session.Folder!.Id, name)); }
+        catch (Exception ex) { docError = true; docMessage = $"Couldn't open {name}: " + ex.Message; }
+    }
+
     private async Task LoadUploadsAsync()
     {
         try
         {
             var files = await Session.ClientFilesAsync();
+            docs = files.Where(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).ToList();
             upFiles = FuelIntake.Core.Uploads.GoEngageUploads.Uploadable(files);
             keptBack = FuelIntake.Core.Uploads.GoEngageUploads.KeptBack(files);
             upFolder = await Uploads.FindAsync(UploadName);
         }
         catch (Exception ex)
         {
-            upFiles = []; upError = true;
+            upFiles = []; docs ??= []; upError = true;
             upMessage = "Couldn't list the client's files: " + ex.Message;
         }
     }

@@ -618,3 +618,12 @@ Small deliberate changes from the workbook:
   `{Initial}_{Last}_expedited_seasonal_fuel_{Date}.pdf` = the cover, plus the 201SF when the status is
   "201SF Attached". The SSN is only on the cover in the PDF, never in the message. Print tab pack: "Expedited
   Seasonal Fuel Request (state cover + 201SF)". Forms print in `FormId` order, so the cover's id comes before the 201SF's.
+
+## Adding PDF documents to a client (2026-12-02)
+
+- Steve: a way to upload more PDF documents to a client. Print tab → **Client documents** lists the client's PDFs
+  (Open each) and **Add PDF documents…** picks one or more PDFs on this computer (`IFilePicker.PickPdfsAsync`) and saves
+  copies with the client's files through `IFileOutput.SaveAsync` (folder or database), so they also show in the
+  GoEngage upload list.
+- `ClientDocuments`: only real PDFs ("%PDF-" header), up to 50 MB each; never replaces a file already there (saving
+  does replace, so the name gets " (2)", " (3)"…; characters Windows doesn't allow become "_"). Originals untouched.
