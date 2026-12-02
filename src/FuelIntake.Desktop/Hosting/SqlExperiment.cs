@@ -28,6 +28,8 @@ internal static class SqlExperiment
         {
             var settings = SqlExperimentSettings.TryLoad(LocalSettingsPath) ?? SqlExperimentSettings.TryLoad(teamPath);
             if (settings is null) return new(folders, folderLists, folderFiles, null, null);
+            // one remembered Microsoft sign-in for the database, Key Vault and storage
+            SignIn.UseRemembered(Path.Combine(StartupLog.AppDataFolder, "signin-account.json"), m => StartupLog.Write("Database " + m));
 
             if (settings.ApplySchema)
                 Task.Run(() => SqlSchema.ApplyAsync(settings.ConnectionString)).GetAwaiter().GetResult();
