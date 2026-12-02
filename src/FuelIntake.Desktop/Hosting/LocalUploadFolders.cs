@@ -32,10 +32,16 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
         {
             if (!Ours(dir))
                 throw new IOException($"There's already a folder called \"{folderName}\" in Documents that the app didn't make. Rename or move it, then try again.");
-            foreach (var old in Directory.GetFiles(dir).Where(f => Path.GetFileName(f) != Marker)) File.Delete(old);
+            foreach (var old in Directory.GetFiles(dir).Where(f => Path.GetFileName(f) != Marker))
+            {
+                File.SetAttributes(old, FileAttributes.Normal);   // a read-only copy can't be deleted otherwise
+                File.Delete(old);
+            }
         }
         Directory.CreateDirectory(dir);
         var marker = Path.Combine(dir, Marker);
+        // Windows refuses to overwrite a hidden file ("Access denied"), which broke "Prepare again": unhide it first
+        if (File.Exists(marker)) File.SetAttributes(marker, FileAttributes.Normal);
         await File.WriteAllTextAsync(marker, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ct);
         File.SetAttributes(marker, FileAttributes.Hidden);
         foreach (var f in files)
@@ -44,8 +50,13 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
             var safe = Path.GetFileName(f.Name);
             if (safe.Length == 0 || safe == Marker) continue;
             var target = Path.Combine(dir, safe);
+            if (File.Exists(target)) File.SetAttributes(target, FileAttributes.Normal);
             if (f.Content is not null) await File.WriteAllBytesAsync(target, f.Content, ct);
-            else if (f.Source is not null) File.Copy(f.Source, target, overwrite: true);
+            else if (f.Source is not null)
+            {
+                File.Copy(f.Source, target, overwrite: true);
+                File.SetAttributes(target, FileAttributes.Normal);   // don't carry a read-only flag over from the original
+            }
         }
         return dir;
     }
