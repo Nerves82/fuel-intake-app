@@ -451,6 +451,16 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .badge.status.st-7, :root[data-theme="dark"] .status-pick.st-7 { background: #333; color: #ddd; }
 :root[data-theme="dark"] .badge.status.st-8, :root[data-theme="dark"] .status-pick.st-8 { background: #45202a; color: #f3a7b3; }
 
+/* Prepare for upload: one card per GoEngage packet */
+.pack-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: .8rem; margin: .6rem 0; }
+.pack-card { border: 1px solid var(--line, #ccc); border-radius: 8px; padding: .6rem .8rem; background: var(--card, transparent); }
+.pack-card.off { opacity: .6; }
+.pack-title { display: flex; gap: .5rem; align-items: center; font-weight: 700; font-size: 1.05rem; }
+.pack-file { font-family: Consolas, "Cascadia Mono", monospace; font-size: .8rem; margin: .2rem 0 .3rem 1.6rem; overflow-wrap: anywhere; }
+.pack-card > .note { margin-left: 1.6rem; }
+.pack-docs { list-style: none; margin: .5rem 0 0; padding: .4rem 0 0; border-top: 1px solid var(--line, #ddd); }
+.pack-docs li { padding: .12rem 0; overflow-wrap: anywhere; }
+
 /* To-dos: banner above the tabs, badge in the clients list and header, pinned in the notes panel */
 .todo-banner { border: 1px solid #d9a400; border-left: 6px solid #d9a400; background: #fff6d6; color: #4a3800; border-radius: 6px;
     padding: .5rem .8rem; margin: 0 0 1rem; }

@@ -116,42 +116,41 @@
     else if (Packs.Count > 0)
     {
         <p class="note">Combined into the agency's packets (<button class="link" @onclick="() => { Session.SettingsTab = 2; Session.Go(Screen.Settings); }">Settings → GoEngage upload packs</button>).
-            Tick which of the client's PDFs go in each packet; untick a packet to leave it out this time.</p>
-        <div class="table-scroll">
-        <table class="changes pack-grid">
-            <tr>
-                <th>Client's PDF</th>
-                @for (var i = 0; i < Packs.Count; i++)
-                {
-                    var n = i;
-                    <th>
-                        <label class="check-line small"><input type="checkbox" checked="@packOn[n]" @onchange="e => packOn[n] = e.Value is true" /> @Packs[n].Name</label>
-                        <div class="note small">@FuelIntake.Core.Uploads.UploadPacks.FileName(Packs[n], Session.Record!.Client.FirstName, Session.Record.Client.LastName, Session.Today, Session.Settings.FileDateFormat)</div>
-                    </th>
-                }
-            </tr>
-            @foreach (var d in upFiles)
+            Each card is one PDF: tick the client's PDFs that go in it, or untick the packet's name to leave it out this time.</p>
+        <div class="pack-cards">
+            @for (var i = 0; i < Packs.Count; i++)
             {
-                var doc = d;
-                <tr>
-                    <td>@doc</td>
-                    @for (var i = 0; i < Packs.Count; i++)
+                var n = i; var pack = Packs[i];
+                var forms = FuelIntake.Core.Uploads.UploadPacks.FormsFor(pack, Session.Record!.Application.CrisisType);
+                var count = (upFiles ?? []).Count(packDocs[n].Contains) + (forms.Count > 0 ? 1 : 0);
+                <div class="pack-card @(packOn[n] ? "" : "off")">
+                    <label class="pack-title"><input type="checkbox" checked="@packOn[n]" @onchange="e => packOn[n] = e.Value is true" /> @pack.Name</label>
+                    <div class="pack-file" title="The PDF this packet makes">
+                        @FuelIntake.Core.Uploads.UploadPacks.FileName(pack, Session.Record!.Client.FirstName, Session.Record.Client.LastName, Session.Today, Session.Settings.FileDateFormat)
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(pack.Contains)) { <div class="note small">Contains: @pack.Contains</div> }
+                    @if (packOn[n])
                     {
-                        var n = i;
-                        <td class="center"><input type="checkbox" aria-label="@($"{doc} in {Packs[n].Name}")" checked="@packDocs[n].Contains(doc)"
-                                                  @onchange="e => { if (e.Value is true) packDocs[n].Add(doc); else packDocs[n].Remove(doc); }" /></td>
+                        <ul class="pack-docs">
+                            @foreach (var d in upFiles!)
+                            {
+                                var doc = d;
+                                <li><label class="check-line small"><input type="checkbox" checked="@packDocs[n].Contains(doc)"
+                                    @onchange="e => { if (e.Value is true) packDocs[n].Add(doc); else packDocs[n].Remove(doc); }" /> @doc</label></li>
+                            }
+                            @if (forms.Count > 0)
+                            {
+                                <li class="note small">+ made fresh: @string.Join(", ", forms.Select(PacketCatalog.Title))</li>
+                            }
+                        </ul>
+                        @if (count == 0) { <div class="note small">Nothing ticked: this packet will be left out.</div> }
                     }
-                </tr>
+                    else
+                    {
+                        <div class="note small">Left out this time.</div>
+                    }
+                </div>
             }
-            <tr>
-                <td class="note">Made fresh by the app</td>
-                @for (var i = 0; i < Packs.Count; i++)
-                {
-                    var forms = FuelIntake.Core.Uploads.UploadPacks.FormsFor(Packs[i], Session.Record!.Application.CrisisType);
-                    <td class="note small">@(forms.Count == 0 ? "—" : string.Join(", ", forms.Select(PacketCatalog.Title)))</td>
-                }
-            </tr>
-        </table>
         </div>
         @if (upFiles.Where(f => !packDocs.Any(p => p.Contains(f))).ToList() is { Count: > 0 } left)
         {
