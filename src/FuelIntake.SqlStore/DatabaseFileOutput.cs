@@ -19,6 +19,16 @@ public sealed class DatabaseFileOutput(IFileOutput local, DatabaseClientStore st
         return await WriteCopyAsync(clientId, name, content, ct);
     }
 
+    public async Task DeleteAsync(string clientId, string fileName, CancellationToken ct = default)
+    {
+        if (!DatabaseClientStore.IsDatabaseId(clientId)) { await local.DeleteAsync(clientId, fileName, ct); return; }
+        var name = Path.GetFileName(fileName);
+        if (!await store.DeleteFileAsync(clientId, name, ct)) throw new FileNotFoundException($"{name} isn't one of this client's files.");
+        // and the temporary copy on this computer, if there is one
+        var copy = Path.Combine(CaseFolder(clientId), name);
+        try { if (File.Exists(copy)) File.Delete(copy); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
     public async Task<string> LocateAsync(string clientId, string fileName, CancellationToken ct = default)
     {
         if (!DatabaseClientStore.IsDatabaseId(clientId)) return await local.LocateAsync(clientId, fileName, ct);

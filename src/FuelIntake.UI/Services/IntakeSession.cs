@@ -232,6 +232,16 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         await SaveAsync();
     }
 
+    /// <summary>Records in the client's history that one of their documents was deleted, and saves.</summary>
+    public async Task DocumentDeletedAsync(string fileName)
+    {
+        if (Record is null) return;
+        ActivityLog.DocumentDeleted(Record, Me, clock.GetLocalNow(), fileName);
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
     public void Go(Screen screen)
     {
         Screen = screen;

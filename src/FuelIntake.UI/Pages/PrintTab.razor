@@ -94,13 +94,30 @@
             @foreach (var d in docs)
             {
                 var name = d;
-                <li>@name <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button></li>
+                <li>
+                    @name <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button>
+                    @if (FuelIntake.Core.Documents.ClientDocuments.CanDelete(name))
+                    {
+                        @if (confirmDelete == name)
+                        {
+                            <span class="confirm-delete">Delete @name?
+                                <button class="danger small" disabled="@docBusy" @onclick="() => DeleteDoc(name)">Yes, delete</button>
+                                <button class="link" disabled="@docBusy" @onclick="() => confirmDelete = null">Cancel</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <button class="link" disabled="@docBusy" @onclick="() => { confirmDelete = name; docMessage = null; }">Delete</button>
+                        }
+                    }
+                </li>
             }
         </ul>
     }
     <div class="actions">
         <button class="secondary" disabled="@(docBusy || !Picker.CanPick)" @onclick="AddDocs">@(docBusy ? "Adding…" : "Add PDF documents…")</button>
     </div>
+    <p class="note small">Deleting can be undone: @(Session.Folder?.Id is { } id && id.StartsWith("db:", StringComparison.Ordinal) ? "the file is kept in the agency's storage and can be restored by whoever manages the database" : "the file goes to the Windows Recycle Bin"). It's recorded in the client's history.</p>
     @if (docMessage is not null) { <p class="@(docError ? "problem" : "ok")">@docMessage</p> }
 </section>
 
@@ -218,6 +235,20 @@
     private IReadOnlyList<string>? docs;
     private string? docMessage;
     private bool docBusy, docError;
+    private string? confirmDelete;
+
+    private async Task DeleteDoc(string name)
+    {
+        docBusy = true; docMessage = null; docError = false;
+        try
+        {
+            await Output.DeleteAsync(Session.Folder!.Id, name);
+            await Session.DocumentDeletedAsync(name);
+            docMessage = $"Deleted {name}.";
+        }
+        catch (Exception ex) { docError = true; docMessage = $"Couldn't delete {name}: " + ex.Message; }
+        finally { confirmDelete = null; docBusy = false; await LoadUploadsAsync(); }
+    }
 
     private async Task AddDocs()
     {

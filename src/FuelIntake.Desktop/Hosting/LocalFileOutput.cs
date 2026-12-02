@@ -7,6 +7,15 @@ namespace FuelIntake.Desktop.Hosting;
 /// <summary>Saves generated PDFs into the client's folder and opens them in the default PDF viewer.</summary>
 public sealed class LocalFileOutput : IFileOutput
 {
+    public Task DeleteAsync(string clientId, string fileName, CancellationToken ct = default)
+    {
+        var name = Path.GetFileName(fileName);
+        var path = Path.Combine(clientId, name);
+        if (name.Length == 0 || !File.Exists(path)) throw new FileNotFoundException($"{name} isn't in the client's folder any more.");
+        RecycleBin.Send(path);   // can be got back from the Recycle Bin
+        return Task.CompletedTask;
+    }
+
     public async Task<string> SaveAsync(string clientId, string fileName, byte[] content, CancellationToken ct = default)
     {
         Directory.CreateDirectory(clientId);

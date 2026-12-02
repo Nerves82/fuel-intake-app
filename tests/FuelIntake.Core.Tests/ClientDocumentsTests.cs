@@ -40,4 +40,24 @@ public class ClientDocumentsTests
         Assert.Empty(plan.Add);
         Assert.Contains("bigger than 50 MB", Assert.Single(plan.Skipped));
     }
+
+    [Fact]
+    public void OnlyPdfsCanBeDeleted_NeverTheIntakeRecord()
+    {
+        Assert.True(ClientDocuments.CanDelete("Pay stub.pdf"));
+        Assert.True(ClientDocuments.CanDelete("NOTICE.PDF"));
+        Assert.False(ClientDocuments.CanDelete("intake.json"));
+        Assert.False(ClientDocuments.CanDelete(@"..\other client\Pay stub.pdf"));
+    }
+
+    [Fact]
+    public void DeletingADocument_IsInTheHistory()
+    {
+        var r = new FuelIntake.Core.Model.IntakeRecord();
+        var by = new FuelIntake.Core.Model.StaffStamp("Pat Example", null);
+        FuelIntake.Core.Activity.ActivityLog.DocumentDeleted(r, by, new DateTimeOffset(2026, 12, 2, 10, 0, 0, TimeSpan.Zero), "Pay stub.pdf");
+        var g = Assert.Single(FuelIntake.Core.Activity.ActivityLog.Group(r.Activity, TimeZoneInfo.Utc));
+        Assert.Equal("deleted a document", g.Summary);
+        Assert.Equal("Pay stub.pdf", Assert.Single(Assert.Single(g.NoteEntries).Changes).From);
+    }
 }

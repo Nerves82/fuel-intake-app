@@ -107,6 +107,12 @@ public static partial class ActivityLog
         return note;
     }
 
+    /// <summary>Logs that one of the client's documents was deleted (who, when, which file).</summary>
+    public static void DocumentDeleted(IntakeRecord r, StaffStamp by, DateTimeOffset at, string fileName) =>
+        r.Activity.Add(new ActivityEntry { At = at, By = by, Action = DocumentDeletedAction, Changes = [new("Document", fileName, null)] });
+
+    public const string DocumentDeletedAction = "Deleted a document";
+
     /// <summary>Marks a to-do done (or open again) and logs who did it.</summary>
     public static bool SetTodoDone(IntakeRecord r, string noteId, bool done, StaffStamp by, DateTimeOffset at)
     {
