@@ -662,5 +662,8 @@ Small deliberate changes from the workbook:
   electric provider) by name. If that vendor is later removed from the vendor list, the application keeps the name,
   but nothing looks it up any more: tab 5 says "Not on the vendor list: contact details won't fill in", the Fuel
   Order / Pledge print without the vendor's phone, email and address, and the Fuel Order email needs the address typed
-  on tab 5. Options: keep removed vendors as "inactive" (hidden from pickers, still found for old applications,
-  like grant sources' Active tick), or copy the vendor's details into the application when it's picked.
+  on tab 5.
+  **Decided (Steve, 2026-12-02), to build later: inactive vendors.** Removing a vendor that an application still uses
+  doesn't delete it: it stays in the vendor list marked **Inactive**, isn't offered in the pickers for new picks, and
+  is still found (contact details fill in, forms print, the email works) for the applications that use it. Once no
+  application uses it, it can be removed for good.
