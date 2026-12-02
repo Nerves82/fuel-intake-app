@@ -41,6 +41,13 @@ public static class PacketCatalog
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";
 
+    /// <summary>A custom selection with a staff-only form in it, named so it's never copied for upload to GoEngage.</summary>
+    public const string CustomStaffOnlyFileNamePattern = "{Initial}_{Last}_staff_only_forms_{Date}";
+
+    /// <summary>The file name pattern for a custom selection of these forms.</summary>
+    public static string CustomPattern(IEnumerable<FormId> forms) =>
+        forms.Any(IsStaffOnly) ? CustomStaffOnlyFileNamePattern : CustomFileNamePattern;
+
     /// <summary>Name shown in the form picker.</summary>
     public static string Title(FormId f) => f switch
     {

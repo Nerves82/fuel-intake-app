@@ -173,6 +173,14 @@ Shortcut: `/?sample=1&screen=Household`. In an offline sandbox use `-p:OfflinePr
   email, logs, crash reports, this repo, or a personal machine.
 - The Cover Sheet and GoEngage Data printouts contain SSNs and income: staff only,
   never uploaded to GoEngage.
+- **Exception (Steve, 2026-12-02): GoEngage upload copies.** GoEngage's file picker can't easily reach the client's
+  files (now in Azure, or deep in a synced folder), so Print tab → **Prepare for upload** copies the client's PDFs into
+  `Documents\GoEngage Uploads for First Last` on the laptop. Kept as small as possible:
+  - staff-only PDFs are never copied (`GoEngageUploads.IsStaffOnly`: the Cover Sheet + GoEngage Data packet,
+    "All forms", custom selections with a staff-only form, which are now saved as `…_staff_only_forms_…`);
+  - **Safely delete upload folder** removes the copies for good (not the Recycle Bin); the originals stay;
+  - on start-up the app deletes upload folders made on an earlier day (a hidden `.fuelintake-upload` marker holds
+    the day; folders without it, or not named "GoEngage Uploads for …", are never touched).
 - Test data is clearly fake and loads only in test mode, never into a real client's file.
 
 ## Paper applications (scans → client)

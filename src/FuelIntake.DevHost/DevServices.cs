@@ -54,6 +54,7 @@ public static class DevServices
         services.AddSingleton<IPdfPrinter, NoPdf>();
         services.AddSingleton<IFileOutput, NoFiles>();
         services.AddSingleton<IEmailComposer, NoEmail>();
+        services.AddSingleton<FuelIntake.Core.Uploads.IUploadFolders, NoUploadFolders>();
         services.AddSingleton<FuelIntake.Core.Import.IPendingImports, MemoryPendingImports>();
         services.AddSingleton<FuelIntake.Core.Import.IFilePicker, NoPicker>();
         services.AddSingleton<FuelIntake.Core.Import.IScanReader, NoReader>();
@@ -116,6 +117,19 @@ public static class DevServices
     {
         public Task<ComposeResult> ComposeAsync(FuelIntake.Core.Email.EmailDraft draft, string? attachmentLocation, EmailRoute route = EmailRoute.Auto, CancellationToken ct = default) =>
             throw new NotSupportedException("Email works in the desktop app.");
+    }
+
+    /// <summary>Preview: pretends to make the upload folder (nothing is written).</summary>
+    private sealed class NoUploadFolders : FuelIntake.Core.Uploads.IUploadFolders
+    {
+        private readonly HashSet<string> made = [];
+        public Task<string> FillAsync(string folderName, IReadOnlyList<(string Source, string Name)> files, CancellationToken ct = default)
+        { made.Add(folderName); return Task.FromResult(@"C:\Users\you\Documents\" + folderName); }
+        public Task<string?> FindAsync(string folderName, CancellationToken ct = default) =>
+            Task.FromResult(made.Contains(folderName) ? @"C:\Users\you\Documents\" + folderName : null);
+        public Task OpenAsync(string folderName, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteAsync(string folderName, CancellationToken ct = default) { made.Remove(folderName); return Task.CompletedTask; }
+        public Task<int> CleanUpOldAsync(DateOnly today, CancellationToken ct = default) => Task.FromResult(0);
     }
 
     private sealed class NoFiles : IFileOutput

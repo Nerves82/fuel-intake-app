@@ -6,6 +6,7 @@
 @inject PacketRenderer Renderer
 @inject IPdfPrinter Printer
 @inject IFileOutput Output
+@inject FuelIntake.Core.Uploads.IUploadFolders Uploads
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -72,6 +73,42 @@
     }
 </section>
 
+<section class="card goengage-upload">
+    <h2>Upload to GoEngage</h2>
+    <p class="note">GoEngage's file picker can't easily reach the client's files. <strong>Prepare for upload</strong> copies the
+        client's PDFs into <strong>Documents\@UploadName</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
+        are never copied. Delete the folder when the upload is done; the app also removes any left over from an earlier day.</p>
+    @if (upFiles is null)
+    {
+        <p class="note">Looking at the client's files…</p>
+    }
+    else
+    {
+        @if (upFiles.Count == 0)
+        {
+            <p class="note">No PDFs to upload yet: save a packet above first.</p>
+        }
+        else
+        {
+            <ul class="upload-list">@foreach (var f in upFiles) { <li>@f</li> }</ul>
+        }
+        @if (keptBack.Count > 0)
+        {
+            <p class="note warn">Kept back (staff only, never uploaded): @string.Join(", ", keptBack)</p>
+        }
+        <div class="actions">
+            <button disabled="@(upBusy || upFiles.Count == 0)" @onclick="PrepareUpload">
+                @(upBusy ? "Copying…" : upFolder is null ? "Prepare for upload" : "Prepare again (refresh the copies)")</button>
+            @if (upFolder is not null)
+            {
+                <button class="secondary" disabled="@upBusy" @onclick="OpenUpload">Open GoEngage uploads folder for @ClientName</button>
+                <button class="secondary" disabled="@upBusy" @onclick="DeleteUpload">Safely delete upload folder (original copies are safe and not deleted)</button>
+            }
+        </div>
+    }
+    @if (upMessage is not null) { <p class="@(upError ? "problem" : "ok")">@upMessage</p> }
+</section>
+
 @if (previewHtml is not null)
 {
     <section class="card">
@@ -87,7 +124,72 @@
     private bool openAfter = true, busy, isError;
     private string? message, savedAt, previewHtml;
 
-    protected override void OnInitialized() => PickPack(packIndex);
+    protected override async Task OnInitializedAsync()
+    {
+        PickPack(packIndex);
+        await LoadUploadsAsync();
+    }
+
+    // GoEngage upload copies
+    private IReadOnlyList<string>? upFiles;
+    private IReadOnlyList<string> keptBack = [];
+    private string? upFolder, upMessage;
+    private bool upBusy, upError;
+
+    private string ClientName => $"{Session.Record!.Client.FirstName?.Trim()} {Session.Record.Client.LastName?.Trim()}".Trim();
+    private string UploadName => FuelIntake.Core.Uploads.GoEngageUploads.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName);
+
+    private async Task LoadUploadsAsync()
+    {
+        try
+        {
+            var files = await Session.ClientFilesAsync();
+            upFiles = FuelIntake.Core.Uploads.GoEngageUploads.Uploadable(files);
+            keptBack = FuelIntake.Core.Uploads.GoEngageUploads.KeptBack(files);
+            upFolder = await Uploads.FindAsync(UploadName);
+        }
+        catch (Exception ex)
+        {
+            upFiles = []; upError = true;
+            upMessage = "Couldn't list the client's files: " + ex.Message;
+        }
+    }
+
+    private async Task PrepareUpload()
+    {
+        upBusy = true; upMessage = null; upError = false;
+        try
+        {
+            await LoadUploadsAsync();
+            var copies = new List<(string Source, string Name)>();
+            foreach (var f in upFiles ?? [])
+                copies.Add((await Output.LocateAsync(Session.Folder!.Id, f), f)); // a database client's file is fetched first
+            upFolder = await Uploads.FillAsync(UploadName, copies);
+            upMessage = $"Copied {copies.Count} PDF{(copies.Count == 1 ? "" : "s")} to Documents\\{UploadName}. In GoEngage, pick them from there.";
+        }
+        catch (Exception ex) { upError = true; upMessage = "Couldn't prepare the upload folder: " + ex.Message; }
+        finally { upBusy = false; }
+    }
+
+    private async Task OpenUpload()
+    {
+        upMessage = null; upError = false;
+        try { await Uploads.OpenAsync(UploadName); }
+        catch (Exception ex) { upError = true; upMessage = "Couldn't open the folder: " + ex.Message; upFolder = await Uploads.FindAsync(UploadName); }
+    }
+
+    private async Task DeleteUpload()
+    {
+        upBusy = true; upMessage = null; upError = false;
+        try
+        {
+            await Uploads.DeleteAsync(UploadName);
+            upFolder = null;
+            upMessage = "Upload folder deleted. The client's own PDFs are untouched.";
+        }
+        catch (Exception ex) { upError = true; upMessage = "Couldn't delete the upload folder: " + ex.Message; }
+        finally { upBusy = false; }
+    }
 
     private void PickPack(int index)
     {
@@ -99,14 +201,16 @@
             selected = PacketCatalog.FormsFor(pack, r.Application.CrisisType).ToHashSet();
             fileName = Name(pack.FileNamePattern);
         }
-        else fileName = Name(PacketCatalog.CustomFileNamePattern);
+        else fileName = Name(PacketCatalog.CustomPattern(selected));
         message = null; savedAt = null;
     }
 
     private void Toggle(FormId f, bool on)
     {
+        // a custom selection's name says "staff_only" while it has a staff-only form, so it's never copied for GoEngage
+        var autoNamed = fileName == Name(PacketCatalog.CustomFileNamePattern) || fileName == Name(PacketCatalog.CustomStaffOnlyFileNamePattern);
         if (on) selected.Add(f); else selected.Remove(f);
-        if (packIndex >= 0) { packIndex = -1; fileName = Name(PacketCatalog.CustomFileNamePattern); }
+        if (packIndex >= 0 || autoNamed) { packIndex = -1; fileName = Name(PacketCatalog.CustomPattern(selected)); }
     }
 
     private string Name(string pattern) => PacketCatalog.ExpandFileName(pattern, Session.Record!.Client.FirstName,
@@ -133,6 +237,7 @@
             savedAt = await Output.SaveAsync(Session.Folder!.Id, name, pdf);
             message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} form{(selected.Count == 1 ? "" : "s")}).";
             isError = false;
+            await LoadUploadsAsync();
             if (openAfter) await Output.OpenAsync(savedAt);
         }
         catch (Exception ex)
