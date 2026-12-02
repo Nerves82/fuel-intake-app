@@ -607,10 +607,11 @@ Small deliberate changes from the workbook:
   required fields plus `expedited.districtOffice` and `expedited.sfStatus`; extra tabs **Expedited Seasonal Fuel**
   and **VT Eligibility Review**. In the defaults; saved settings add it in Settings → Compliance
   (**+ Add built-in: Expedited Seasonal Fuel**).
-- The cover form is redrawn (`Printing/Forms/ExpeditedSeasonalFuelForm.razor`) from a photo of the state's copy:
-  TO district office (picked on the tab), From = staff, CAP / Office Location / FAX from Settings, PHONE = staff
-  phone, DATE = today, Applicant's name and SS# (member 1), the SF status boxes, the note, the grey box and the
-  Collaborative Processing Notes. Swap in the state's own file if it turns up (then fill it like the 201SF).
+- The cover form is redrawn (`Printing/Forms/ExpeditedSeasonalFuelForm.razor`) to match the state's Word file
+  (`reference/forms/Expedited_SF_Request_Form_26-27.docx`, half-inch margins): TO district office (picked on the
+  tab), From = staff, CAP / Office Location / FAX from Settings, PHONE = staff phone, DATE = today, Applicant's name
+  and SS# (member 1), the SF status boxes, the note, the "For your consideration by" box (left for the worker to
+  sign and date) and the Collaborative Processing Notes.
 - Settings → Agency settings → **State of Vermont**: CAP name (default NEKCA), office location, office fax, the list
   of state contacts (name + email addresses, e.g. each ESD district office), and the email's subject/message.
 - The tab's **Create email**: To = the picked office's addresses; one PDF
