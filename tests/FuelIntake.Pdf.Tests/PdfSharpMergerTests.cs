@@ -1,0 +1,46 @@
+using FuelIntake.Core.Uploads;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.IO;
+
+namespace FuelIntake.Pdf.Tests;
+
+public class PdfSharpMergerTests
+{
+    /// <summary>A blank PDF with this many pages.</summary>
+    private static byte[] Pdf(int pages)
+    {
+        using var doc = new PdfDocument();
+        for (var i = 0; i < pages; i++) doc.AddPage();
+        using var ms = new MemoryStream();
+        doc.Save(ms, false);
+        return ms.ToArray();
+    }
+
+    private static int Pages(byte[] pdf)
+    {
+        using var doc = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
+        return doc.PageCount;
+    }
+
+    [Fact]
+    public async Task CombinesFilesAndMadePdfs_InOrder()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"merge-test-{Guid.NewGuid():N}.pdf");
+        await File.WriteAllBytesAsync(file, Pdf(2));
+        try
+        {
+            var merged = await new PdfSharpMerger().MergeAsync([new("scan", file, null), new("made", null, Pdf(3))]);
+            Assert.Equal(5, Pages(merged));
+            Assert.Equal(2, Pages(await File.ReadAllBytesAsync(file))); // the original is untouched
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
+    public async Task APartThatIsntAPdf_IsNamed()
+    {
+        var ex = await Assert.ThrowsAsync<PdfMergeException>(() =>
+            new PdfSharpMerger().MergeAsync([new("good.pdf", null, Pdf(1)), new("photo.pdf", null, [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])]));
+        Assert.Equal("photo.pdf", ex.Part);
+    }
+}

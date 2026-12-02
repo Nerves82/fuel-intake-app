@@ -8,6 +8,7 @@
 @inject IFileOutput Output
 @inject FuelIntake.Core.Uploads.IUploadFolders Uploads
 @inject FuelIntake.Core.Import.IFilePicker Picker
+@inject FuelIntake.Core.Uploads.IPdfMerger Merger
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -105,30 +106,75 @@
 
 <section class="card goengage-upload">
     <h2>Upload to GoEngage</h2>
-    <p class="note">GoEngage's file picker can't easily reach the client's files. <strong>Prepare for upload</strong> copies the
-        client's PDFs into <strong>Documents\@UploadName</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
-        are never copied. Delete the folder when the upload is done; the app also removes any left over from an earlier day.</p>
+    <p class="note">GoEngage's file picker can't easily reach the client's files. <strong>Prepare for upload</strong> puts the
+        PDFs to upload into <strong>Documents\@UploadName</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
+        are never included. Delete the folder when the upload is done; the app also removes any left over from an earlier day.</p>
     @if (upFiles is null)
     {
         <p class="note">Looking at the client's files…</p>
     }
+    else if (Packs.Count > 0)
+    {
+        <p class="note">Combined into the agency's packets (<button class="link" @onclick="() => { Session.SettingsTab = 2; Session.Go(Screen.Settings); }">Settings → GoEngage upload packs</button>).
+            Tick which of the client's PDFs go in each packet; untick a packet to leave it out this time.</p>
+        <div class="table-scroll">
+        <table class="changes pack-grid">
+            <tr>
+                <th>Client's PDF</th>
+                @for (var i = 0; i < Packs.Count; i++)
+                {
+                    var n = i;
+                    <th>
+                        <label class="check-line small"><input type="checkbox" checked="@packOn[n]" @onchange="e => packOn[n] = e.Value is true" /> @Packs[n].Name</label>
+                        <div class="note small">@FuelIntake.Core.Uploads.UploadPacks.FileName(Packs[n], Session.Record!.Client.FirstName, Session.Record.Client.LastName, Session.Today, Session.Settings.FileDateFormat)</div>
+                    </th>
+                }
+            </tr>
+            @foreach (var d in upFiles)
+            {
+                var doc = d;
+                <tr>
+                    <td>@doc</td>
+                    @for (var i = 0; i < Packs.Count; i++)
+                    {
+                        var n = i;
+                        <td class="center"><input type="checkbox" aria-label="@($"{doc} in {Packs[n].Name}")" checked="@packDocs[n].Contains(doc)"
+                                                  @onchange="e => { if (e.Value is true) packDocs[n].Add(doc); else packDocs[n].Remove(doc); }" /></td>
+                    }
+                </tr>
+            }
+            <tr>
+                <td class="note">Made fresh by the app</td>
+                @for (var i = 0; i < Packs.Count; i++)
+                {
+                    var forms = FuelIntake.Core.Uploads.UploadPacks.FormsFor(Packs[i], Session.Record!.Application.CrisisType);
+                    <td class="note small">@(forms.Count == 0 ? "—" : string.Join(", ", forms.Select(PacketCatalog.Title)))</td>
+                }
+            </tr>
+        </table>
+        </div>
+        @if (upFiles.Where(f => !packDocs.Any(p => p.Contains(f))).ToList() is { Count: > 0 } left)
+        {
+            <p class="note">Not in any packet (won't be uploaded): @string.Join(", ", left)</p>
+        }
+    }
+    else if (upFiles.Count == 0)
+    {
+        <p class="note">No PDFs to upload yet: save a packet above first.</p>
+    }
     else
     {
-        @if (upFiles.Count == 0)
-        {
-            <p class="note">No PDFs to upload yet: save a packet above first.</p>
-        }
-        else
-        {
-            <ul class="upload-list">@foreach (var f in upFiles) { <li>@f</li> }</ul>
-        }
+        <ul class="upload-list">@foreach (var f in upFiles) { <li>@f</li> }</ul>
+    }
+    @if (upFiles is not null)
+    {
         @if (keptBack.Count > 0)
         {
             <p class="note warn">Kept back (staff only, never uploaded): @string.Join(", ", keptBack)</p>
         }
         <div class="actions">
-            <button disabled="@(upBusy || upFiles.Count == 0)" @onclick="PrepareUpload">
-                @(upBusy ? "Copying…" : upFolder is null ? "Prepare for upload" : "Prepare again (refresh the copies)")</button>
+            <button disabled="@(upBusy || (Packs.Count == 0 && upFiles.Count == 0))" @onclick="PrepareUpload">
+                @(upBusy ? "Preparing…" : upFolder is null ? "Prepare for upload" : "Prepare again (refresh the folder)")</button>
             @if (upFolder is not null)
             {
                 <button class="secondary" disabled="@upBusy" @onclick="OpenUpload">Open GoEngage uploads folder for @ClientName</button>
@@ -210,7 +256,14 @@
         {
             var files = await Session.ClientFilesAsync();
             docs = files.Where(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase).ToList();
-            upFiles = FuelIntake.Core.Uploads.GoEngageUploads.Uploadable(files);
+            var uploadable = FuelIntake.Core.Uploads.GoEngageUploads.Uploadable(files);
+            // fresh ticks when the client's documents changed (a packet saved, a document added); otherwise keep staff's
+            if (upFiles is null || !upFiles.SequenceEqual(uploadable) || packDocs.Count != Packs.Count)
+            {
+                packDocs = FuelIntake.Core.Uploads.UploadPacks.DefaultChoices(Packs, uploadable);
+                packOn = Packs.Select(_ => true).ToArray();
+            }
+            upFiles = uploadable;
             keptBack = FuelIntake.Core.Uploads.GoEngageUploads.KeptBack(files);
             upFolder = await Uploads.FindAsync(UploadName);
         }
@@ -221,17 +274,76 @@
         }
     }
 
+    private IReadOnlyList<FuelIntake.Core.Uploads.UploadPack> Packs => Session.Settings.UploadPacks;
+    private List<HashSet<string>> packDocs = [];
+    private bool[] packOn = [];
+
     private async Task PrepareUpload()
     {
         upBusy = true; upMessage = null; upError = false;
         try
         {
             await LoadUploadsAsync();
-            var copies = new List<(string Source, string Name)>();
-            foreach (var f in upFiles ?? [])
-                copies.Add((await Output.LocateAsync(Session.Folder!.Id, f), f)); // a database client's file is fetched first
-            upFolder = await Uploads.FillAsync(UploadName, copies);
-            upMessage = $"Copied {copies.Count} PDF{(copies.Count == 1 ? "" : "s")} to Documents\\{UploadName}. In GoEngage, pick them from there.";
+            var files = new List<FuelIntake.Core.Uploads.UploadFile>();
+            var notes = new List<string>();
+            void Add(string name, string? source, byte[]? content)
+            {
+                // two packets with the same name: keep both
+                var stem = Path.GetFileNameWithoutExtension(name); var final = name;
+                for (var k = 2; files.Any(f => string.Equals(f.Name, final, StringComparison.OrdinalIgnoreCase)); k++) final = $"{stem} ({k}).pdf";
+                files.Add(new(final, source, content));
+            }
+            if (Packs.Count == 0)
+            {
+                foreach (var f in upFiles ?? []) Add(f, await Output.LocateAsync(Session.Folder!.Id, f), null); // a database client's file is fetched first
+            }
+            else
+            {
+                var rec = Session.Record!;
+                for (var i = 0; i < Packs.Count; i++)
+                {
+                    if (!packOn[i]) continue;
+                    var pack = Packs[i];
+                    var parts = new List<FuelIntake.Core.Uploads.PdfPart>();
+                    foreach (var d in (upFiles ?? []).Where(packDocs[i].Contains))
+                        parts.Add(new(d, await Output.LocateAsync(Session.Folder!.Id, d), null));
+                    var forms = FuelIntake.Core.Uploads.UploadPacks.FormsFor(pack, rec.Application.CrisisType);
+                    if (forms.Count > 0)
+                    {
+                        var html = await Renderer.RenderAsync(new PrintContext(rec, Session.Calc!, Session.Settings, Session.Today), forms, pack.Name);
+                        parts.Add(new("the app's forms", null, await Printer.PrintAsync(html)));
+                    }
+                    if (parts.Count == 0) { notes.Add($"{pack.Name}: nothing in it, left out"); continue; }
+                    var name = FuelIntake.Core.Uploads.UploadPacks.FileName(pack, rec.Client.FirstName, rec.Client.LastName, Session.Today, Session.Settings.FileDateFormat);
+                    while (true)
+                    {
+                        try
+                        {
+                            Add(name, null, await Merger.MergeAsync(parts));
+                            break;
+                        }
+                        catch (FuelIntake.Core.Uploads.PdfMergeException ex) when (parts.Count > 1)
+                        {
+                            // leave that one out of the packet and put it in the folder on its own
+                            var bad = parts.First(p => p.Label == ex.Part);
+                            parts.Remove(bad);
+                            if (bad.Location is not null) Add(bad.Label, bad.Location, null);
+                            notes.Add($"{ex.Message}; it's in the folder on its own");
+                        }
+                        catch (FuelIntake.Core.Uploads.PdfMergeException ex)
+                        {
+                            var only = parts[0];
+                            if (only.Location is not null) Add(only.Label, only.Location, null);
+                            notes.Add($"{ex.Message}; it's in the folder on its own");
+                            break;
+                        }
+                    }
+                }
+            }
+            upFolder = await Uploads.FillAsync(UploadName, files);
+            upMessage = $"Put {files.Count} PDF{(files.Count == 1 ? "" : "s")} in Documents\\{UploadName}: {string.Join(", ", files.Select(f => f.Name))}. In GoEngage, pick them from there."
+                + (notes.Count == 0 ? "" : " Note: " + string.Join(". ", notes) + ".");
+            upError = files.Count == 0;
         }
         catch (Exception ex) { upError = true; upMessage = "Couldn't prepare the upload folder: " + ex.Message; }
         finally { upBusy = false; }

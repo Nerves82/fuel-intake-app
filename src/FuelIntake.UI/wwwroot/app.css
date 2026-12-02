@@ -420,3 +420,9 @@ ul.issues .rule-help { margin-left: 6px; }
 /* Print tab: PDFs that will be copied for GoEngage */
 .upload-list { margin: .3rem 0 .6rem 1.2rem; padding: 0; font-size: .92rem; }
 .goengage-upload .actions { flex-wrap: wrap; }
+.pack-grid th { vertical-align: bottom; text-align: left; }
+.pack-grid td.center { text-align: center; }
+.table-scroll { overflow-x: auto; }
+.pack-row { border: 1px solid var(--line, #ccc); border-radius: 6px; margin: .6rem 0; padding: .4rem .8rem .2rem; }
+.pack-row legend { font-weight: 600; padding: 0 .3rem; }
+.pack-forms { display: flex; flex-wrap: wrap; gap: .2rem 1rem; align-items: center; margin: .3rem 0; }

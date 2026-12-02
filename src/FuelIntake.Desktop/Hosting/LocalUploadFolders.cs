@@ -25,7 +25,7 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
 
     private static bool Ours(string dir) => File.Exists(Path.Combine(dir, Marker));
 
-    public async Task<string> FillAsync(string folderName, IReadOnlyList<(string Source, string Name)> files, CancellationToken ct = default)
+    public async Task<string> FillAsync(string folderName, IReadOnlyList<UploadFile> files, CancellationToken ct = default)
     {
         var dir = PathOf(folderName);
         if (Directory.Exists(dir))
@@ -38,12 +38,14 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
         var marker = Path.Combine(dir, Marker);
         await File.WriteAllTextAsync(marker, DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ct);
         File.SetAttributes(marker, FileAttributes.Hidden);
-        foreach (var (source, name) in files)
+        foreach (var f in files)
         {
             ct.ThrowIfCancellationRequested();
-            var safe = Path.GetFileName(name);
+            var safe = Path.GetFileName(f.Name);
             if (safe.Length == 0 || safe == Marker) continue;
-            File.Copy(source, Path.Combine(dir, safe), overwrite: true);
+            var target = Path.Combine(dir, safe);
+            if (f.Content is not null) await File.WriteAllBytesAsync(target, f.Content, ct);
+            else if (f.Source is not null) File.Copy(f.Source, target, overwrite: true);
         }
         return dir;
     }

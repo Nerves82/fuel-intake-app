@@ -49,6 +49,12 @@ public sealed class AgencySettings
     /// <summary>Message of the Expedited Seasonal Fuel Request email; blank = the built-in default.</summary>
     public string? ExpeditedEmailBody { get; set; }
 
+    /// <summary>
+    /// How Prepare for upload groups and names the PDFs for GoEngage (the supervisor's packets). Empty: the client's
+    /// PDFs are copied one by one, as they are.
+    /// </summary>
+    public List<Uploads.UploadPack> UploadPacks { get; set; } = Uploads.UploadPacks.Nekca();
+
     /// <summary>A copy to change and save (the lists inside are shared, so replace them rather than editing in place).</summary>
     public AgencySettings Copy() => (AgencySettings)MemberwiseClone();
 
