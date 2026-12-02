@@ -63,6 +63,21 @@ public sealed class StaffNote
     public string Text { get; set; } = "";
     /// <summary>The field this note is about (right-click → Add note), or null for a general note.</summary>
     public NoteFieldRef? About { get; set; }
+
+    /// <summary>A to-do: shown in a banner on every tab and as a badge in the clients list until it's done.</summary>
+    public bool IsTodo { get; set; }
+
+    /// <summary>When a to-do should be done by (optional); past it, it's overdue.</summary>
+    public DateOnly? Due { get; set; }
+
+    /// <summary>When a to-do was finished, and by whom; null while it's open.</summary>
+    public DateTimeOffset? DoneAt { get; set; }
+    public StaffStamp? DoneBy { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsOpenTodo => IsTodo && DoneAt is null;
+
+    public bool IsOverdue(DateOnly today) => IsOpenTodo && Due is { } d && d < today;
 }
 
 /// <summary>

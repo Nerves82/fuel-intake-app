@@ -205,11 +205,20 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         Notify();
     }
 
-    public async Task AddNoteAsync(string text)
+    public async Task AddNoteAsync(string text, bool todo = false, DateOnly? due = null)
     {
         if (Record is null || string.IsNullOrWhiteSpace(text)) return;
-        ActivityLog.AddNote(Record, Me, clock.GetLocalNow(), text, PendingNoteRef);
+        ActivityLog.AddNote(Record, Me, clock.GetLocalNow(), text, PendingNoteRef, todo, due);
         PendingNoteRef = null;
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>Ticks a to-do done (or opens it again), saved at once.</summary>
+    public async Task SetTodoDoneAsync(string noteId, bool done)
+    {
+        if (Record is null || !ActivityLog.SetTodoDone(Record, noteId, done, Me, clock.GetLocalNow())) return;
         HasUnsavedChanges = true;
         Notify();
         await SaveAsync();
@@ -247,10 +256,10 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         FuelIntake.Core.Compliance.ComplianceBadge.For(await PeekAsync(c), Compliance);
 
     /// <summary>The client's compliance and status badges for the clients list (one read of the record, cached).</summary>
-    public async Task<(FuelIntake.Core.Compliance.ComplianceBadge? Compliance, FuelIntake.Core.Status.StatusBadge? Status)> TagsAsync(ClientFolderInfo c)
+    public async Task<(FuelIntake.Core.Compliance.ComplianceBadge? Compliance, FuelIntake.Core.Status.StatusBadge? Status, TodoSummary? Todos)> TagsAsync(ClientFolderInfo c)
     {
         var r = await PeekAsync(c);
-        return (FuelIntake.Core.Compliance.ComplianceBadge.For(r, Compliance), FuelIntake.Core.Status.StatusBadge.For(r, Settings));
+        return (FuelIntake.Core.Compliance.ComplianceBadge.For(r, Compliance), FuelIntake.Core.Status.StatusBadge.For(r, Settings), TodoSummary.For(r, Today));
     }
 
     /// <summary>A client's record for the list's tags: the open one, a cached read while unchanged, or a fresh read.</summary>
