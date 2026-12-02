@@ -1,0 +1,61 @@
+@* Open to-dos on the open application, above every tab, so they're hard to miss. Overdue ones first and in red. *@
+@implements IDisposable
+@inject IntakeSession Session
+
+@if (Session.Record is { } r && FuelIntake.Core.Activity.TodoSummary.OpenInOrder(r) is { Count: > 0 } open)
+{
+    var today = Session.Today;
+    <section class="todo-banner @(open.Any(n => n.IsOverdue(today)) ? "overdue" : "")" role="status" aria-label="Open to-dos">
+        <div class="todo-head">
+            <strong>⚑ @open.Count open to-do@(open.Count == 1 ? "" : "s")</strong>
+            @if (open.Count > Shown)
+            {
+                <button class="link" @onclick="() => all = !all">@(all ? "Show fewer" : $"Show all {open.Count}")</button>
+            }
+            <span class="spacer"></span>
+            <button class="link" @onclick="OpenNotes">Open notes</button>
+        </div>
+        <ul>
+            @foreach (var n in all ? open : open.Take(Shown))
+            {
+                var note = n;
+                <li class="@(note.IsOverdue(today) ? "late" : "")">
+                    <button class="small" disabled="@busy" @onclick="() => Done(note.Id)" title="Mark this to-do done">Done</button>
+                    <span class="text">@note.Text</span>
+                    <span class="meta">
+                        @if (note.Due is { } d)
+                        {
+                            <span>@(note.IsOverdue(today) ? "overdue, was due" : "due") @d.ToString("MMM d")</span>
+                        }
+                        <span>· @note.By.Name</span>
+                        @if (note.About is { } a)
+                        {
+                            <button class="link small" @onclick="() => Session.RevealField(a)">↳ @a.Label</button>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private const int Shown = 3;
+    private bool all, busy;
+
+    protected override void OnInitialized() => Session.StateChanged += OnState;
+    private void OnState() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.StateChanged -= OnState;
+
+    private async Task Done(string id)
+    {
+        busy = true;
+        try { await Session.SetTodoDoneAsync(id, true); }
+        finally { busy = false; }
+    }
+
+    private void OpenNotes()
+    {
+        if (!Session.NotesOpen) Session.ToggleNotes();
+    }
+}

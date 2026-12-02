@@ -664,11 +664,24 @@ Small deliberate changes from the workbook:
   off the list (`crm.Document.DeletedAt`) but the blob stays in storage, audited as `FileDeleted`. The name can be reused.
 - Each deletion is an entry in the client's history ("deleted a document", with the file name).
 
+## To-dos (2026-12-02)
+
+- Steve: to-dos on an application, part of notes, with a prominent notice while it's open and a badge in the list.
+  A to-do is a `StaffNote` with `IsTodo` (+ optional `Due`, and `DoneAt`/`DoneBy` once finished). Notes panel: tick
+  **To-do** (optional due date) before adding; open to-dos are pinned at the top with a tick box; done ones stay in
+  the notes, struck through, with who finished them. Adding, finishing and reopening are logged in the history.
+- Open to-dos show in a banner at the top of every application tab (overdue first, in red; **Done** on each), as a
+  count on the header's Notes button, and as a "⚑ 2 to-dos" badge in the clients list (red with "· 1 overdue").
+  `TodoSummary` (Core) does the counting; overdue = due date before today.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and
   electric provider) by name. If that vendor is later removed from the vendor list, the application keeps the name,
   but nothing looks it up any more: tab 5 says "Not on the vendor list: contact details won't fill in", the Fuel
   Order / Pledge print without the vendor's phone, email and address, and the Fuel Order email needs the address typed
-  on tab 5. Options: keep removed vendors as "inactive" (hidden from pickers, still found for old applications,
-  like grant sources' Active tick), or copy the vendor's details into the application when it's picked.
+  on tab 5.
+  **Decided (Steve, 2026-12-02), to build later: inactive vendors.** Removing a vendor that an application still uses
+  doesn't delete it: it stays in the vendor list marked **Inactive**, isn't offered in the pickers for new picks, and
+  is still found (contact details fill in, forms print, the email works) for the applications that use it. Once no
+  application uses it, it can be removed for good.

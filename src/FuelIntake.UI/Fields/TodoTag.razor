@@ -1,0 +1,9 @@
+@* Open to-dos on an application, as a badge (clients list): red when one is overdue. *@
+@if (Todos is { } t)
+{
+    <span class="badge todo @(t.Overdue > 0 ? "overdue" : "")" title="@(t.NextDue is { } d ? $"Next due {d:MM/dd/yyyy}" : "Open to-dos")">⚑ @t.Label</span>
+}
+
+@code {
+    [Parameter] public FuelIntake.Core.Activity.TodoSummary? Todos { get; set; }
+}

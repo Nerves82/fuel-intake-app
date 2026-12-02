@@ -15,11 +15,18 @@
             <div class="about-chip">About: <strong>@about.Label</strong>
                 <button class="link small" title="Make this a general note" @onclick="Session.ClearPendingNoteRef">✕</button></div>
         }
-        <textarea id="note-draft" rows="4" placeholder="Add a note… (Ctrl+Enter to save)" @bind="draft" @bind:event="oninput" @onkeydown="Key"></textarea>
+        <textarea id="note-draft" rows="4" placeholder="@(todo ? "What needs doing… (Ctrl+Enter to save)" : "Add a note… (Ctrl+Enter to save)")" @bind="draft" @bind:event="oninput" @onkeydown="Key"></textarea>
+        <div class="todo-options">
+            <label class="check-line small"><input type="checkbox" @bind="todo" /> To-do</label>
+            @if (todo)
+            {
+                <label class="small">Due <input type="date" @bind="due" aria-label="Due date (optional)" /></label>
+            }
+        </div>
         <div class="actions">
             <span class="note">Signed as @Session.Me.Name</span>
             <span class="spacer"></span>
-            <button disabled="@(busy || string.IsNullOrWhiteSpace(draft))" @onclick="Add">Add note</button>
+            <button disabled="@(busy || string.IsNullOrWhiteSpace(draft))" @onclick="Add">@(todo ? "Add to-do" : "Add note")</button>
         </div>
 
         @if (r.Notes.Count == 0)
@@ -27,14 +34,25 @@
             <p class="note">No notes yet.</p>
         }
         <ul class="notes-list">
-            @foreach (var n in Enumerable.Reverse(r.Notes))
+            @foreach (var n in FuelIntake.Core.Activity.TodoSummary.OpenInOrder(r).Concat(Enumerable.Reverse(r.Notes).Where(x => !x.IsOpenTodo)))
             {
                 var note = n;
-                <li id="note-@note.Id" class="@(flashing.Contains(note.Id) ? "highlight" : "")">
+                <li id="note-@note.Id" class="@(flashing.Contains(note.Id) ? "highlight" : "") @(note.IsTodo ? (note.IsOpenTodo ? "todo open" : "todo done") : "") @(note.IsOverdue(Session.Today) ? "late" : "")">
                     <div class="meta">
                         <strong>@note.By.Name</strong>
                         <span>@note.At.ToLocalTime().ToString("MMM d, yyyy h:mm tt")</span>
                     </div>
+                    @if (note.IsTodo)
+                    {
+                        <label class="check-line todo-check">
+                            <input type="checkbox" checked="@(!note.IsOpenTodo)" disabled="@busy" @onchange="e => SetDone(note.Id, e.Value is true)" />
+                            @(note.IsOpenTodo ? "To-do" : $"Done by {note.DoneBy?.Name}, {note.DoneAt?.ToLocalTime():MMM d h:mm tt}")
+                            @if (note.Due is { } d && note.IsOpenTodo)
+                            {
+                                <span class="due">@(note.IsOverdue(Session.Today) ? "overdue, was due" : "due") @d.ToString("MMM d")</span>
+                            }
+                        </label>
+                    }
                     @if (note.About is { } a)
                     {
                         <button class="link about-link" title="Go to this field" @onclick="() => Session.RevealField(a)">↳ @a.Label</button>
@@ -59,7 +77,15 @@
 
 @code {
     private string? draft, confirmId;
-    private bool busy;
+    private bool busy, todo;
+    private DateOnly? due;
+
+    private async Task SetDone(string id, bool done)
+    {
+        busy = true;
+        try { await Session.SetTodoDoneAsync(id, done); }
+        finally { busy = false; }
+    }
 
     protected override void OnInitialized() => Session.StateChanged += OnState;
 
@@ -112,7 +138,7 @@
     {
         if (string.IsNullOrWhiteSpace(draft) || busy) return;
         busy = true;
-        try { await Session.AddNoteAsync(draft); draft = ""; }
+        try { await Session.AddNoteAsync(draft, todo, due); draft = ""; todo = false; due = null; }
         finally { busy = false; }
     }
 
