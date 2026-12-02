@@ -1,5 +1,6 @@
-@* The State of Vermont's Expedited Seasonal Fuel Request cover form (Rev 11/15-Final), redrawn from the state's copy and
-   filled from the client, the staff member and Settings → State of Vermont. Goes in front of the 201SF. *@
+@* The State of Vermont's Expedited Seasonal Fuel Request cover form (Rev 11/15-Final), redrawn from the state's Word file
+   (reference/forms/Expedited_SF_Request_Form_26-27.docx) and filled from the client, the staff member and
+   Settings → State of Vermont. Goes in front of the 201SF. The worker signs and dates "For your consideration by". *@
 @using static FuelIntake.UI.Printing.PrintContext
 @using FuelIntake.Core.Lists
 @{
@@ -7,7 +8,7 @@
     var ssn = r.Household.Count > 0 ? Ssn(r.Household[0].Ssn) : "";
 }
 <div class="sheet esf">
-    <div class="esf-frame">
+    <div class="esf-page">
         <div class="esf-title">EXPEDITED SEASONAL FUEL REQUEST</div>
 
         <div class="row esf-row">
@@ -18,7 +19,7 @@
         <div class="row esf-row">
             <F L="From:" V="@r.Staff.StaffName" W="3.3in" Bold="true" />
         </div>
-        <div class="esf-caption">Crisis Fuel Worker Name</div>
+        <div class="esf-caption"><b>Crisis Fuel Worker</b> Name</div>
 
         <div class="row esf-row">
             <F L="CAP:" V="@s.CapName" W="2.3in" Bold="true" />
@@ -49,12 +50,18 @@
         <p class="esf-note"><b>NOTE:</b> Crisis Fuel applications taken over the phone that require an SF Eligibility Review application
             <i>cannot be expedited.</i> Seasonal Fuel eligibility determination requires an application <b>signed by the client.</b></p>
 
-        <div class="esf-box"></div>
+        <div class="esf-sign">
+            <div class="l b">For your consideration by:</div>
+            <div class="esf-sign-lines">
+                <div><div class="esf-line"></div>Signed by CF Worker</div>
+                <div><div class="esf-line short"></div>Date</div>
+            </div>
+        </div>
 
         <div class="esf-notes">
-            <i>Collaborative Processing Notes:</i>
+            <b><i>Collaborative Processing Notes:</i></b>
             <div>CAP - retain copy for customer file</div>
-            <div><b>ESD – CATN required</b></div>
+            <div>ESD – <b class="esf-big">CATN required</b></div>
             <div>ESD – Scan to On Base (W/C with 201SF if included)</div>
         </div>
         <div class="esf-rev">Rev 11/15- Final</div>
