@@ -21,6 +21,7 @@ public sealed class ComplianceSettings
             new() { Name = "Warmth", Description = "Applications paid from Warmth funds" },
             CrisisFuel(),
             Vermont201SF(),
+            ExpeditedSeasonalFuel(),
         ],
     };
 
@@ -53,6 +54,27 @@ public sealed class ComplianceSettings
             "staff.staffName",
         ],
     };
+
+    public const string ExpeditedSFName = "Expedited Seasonal Fuel";
+
+    /// <summary>
+    /// Built in: an expedited Seasonal Fuel request to the state. Everything the 201SF standard needs (the 201SF goes
+    /// with it), the district office and SF status, and both state tabs. Agencies whose settings were saved before it
+    /// existed add it from Settings.
+    /// </summary>
+    public static ComplianceStandard ExpeditedSeasonalFuel()
+    {
+        var s = Vermont201SF();
+        s.Name = ExpeditedSFName;
+        s.Description = "An Expedited Seasonal Fuel Request to the state: the state's cover form and the 201SF, emailed to the district office";
+        s.ExtraTabs = [InputTabs.ExpeditedSF, InputTabs.Vermont201SF];
+        s.Required.AddRange(["expedited.districtOffice", "expedited.sfStatus"]);
+        return s;
+    }
+
+    /// <summary>True when a standard with the built-in expedited standard's name is already in the list.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasExpeditedSF => Standards.Any(x => string.Equals(x.Name.Trim(), ExpeditedSFName, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>True when a standard with the built-in 201SF standard's name is already in the list.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

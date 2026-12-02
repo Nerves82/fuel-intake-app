@@ -110,6 +110,10 @@
             {
                 <button class="secondary" @onclick="Add201SF" title="Requires what the state's 201SF Eligibility Review asks that the intake can fill in">+ Add built-in: Vermont Fuel Assistance (201SF)</button>
             }
+            @if (!work.HasExpeditedSF)
+            {
+                <button class="secondary" @onclick="AddExpedited" title="The 201SF standard plus the state's Expedited Seasonal Fuel Request">+ Add built-in: Expedited Seasonal Fuel</button>
+            }
             <span class="spacer"></span>
             <button class="secondary" @onclick="Lock">Lock</button>
             <button @onclick="Save">Save compliance standards</button>
@@ -183,6 +187,7 @@
     private void AddStandard() => work!.Standards.Add(new ComplianceStandard { Name = "New standard" });
 
     private void Add201SF() => work!.Standards.Add(ComplianceSettings.Vermont201SF());
+    private void AddExpedited() => work!.Standards.Add(ComplianceSettings.ExpeditedSeasonalFuel());
 
     private async Task Save()
     {

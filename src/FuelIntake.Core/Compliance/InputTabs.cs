@@ -8,11 +8,15 @@ public static class InputTabs
 {
     public const string Vermont201SF = "vt-201sf";
     public const string Vermont201SFTitle = "VT Eligibility Review";
+    public const string ExpeditedSF = "vt-expedited-sf";
+    public const string ExpeditedSFTitle = "Expedited Seasonal Fuel";
 
     public static readonly IReadOnlyList<InputTab> All =
     [
         new(Vermont201SF, Vermont201SFTitle,
             "What the state's Vermont Fuel Assistance Eligibility Review (DCF form 201SF) asks that the intake doesn't: relationships, roomers and caregivers, bedrooms, jobs and pay dates…"),
+        new(ExpeditedSF, ExpeditedSFTitle,
+            "The state's Expedited Seasonal Fuel Request cover form: the district office it goes to and the SF application status, then save it (with the 201SF) and email it to the state."),
     ];
 
     public static InputTab? Find(string? id) => All.FirstOrDefault(t => t.Id == id);
