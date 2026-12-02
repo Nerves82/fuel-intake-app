@@ -68,12 +68,6 @@ public sealed record SqlExperimentSettings(
     /// <summary>Staff, vendors, settings and compliance come from the database (always, once clients have no folders).</summary>
     public bool ListsFromDatabase => UseDatabaseLists || ClientsWithoutFolders;
 
-    /// <summary>
-    /// One Microsoft sign-in for Key Vault and blob storage per run of the app (the database connection signs in through
-    /// its own driver).
-    /// </summary>
-    private static readonly Lazy<Azure.Core.TokenCredential> SignIn = new(() => new InteractiveBrowserCredential());
-
     public DatabaseKind Kind => string.Equals(Database, "PROD", StringComparison.OrdinalIgnoreCase) ? DatabaseKind.Prod : DatabaseKind.Dev;
 
     /// <summary>The settings, or null when the file isn't there. Throws with a plain message when it's unusable.</summary>
@@ -138,7 +132,7 @@ public sealed record SqlExperimentSettings(
             var parts = uri.AbsolutePath.Trim('/').Split('/');
             if (parts.Length < 2 || parts[0] != "secrets")
                 throw new InvalidOperationException("ssnKeyVaultSecret should look like https://<vault>.vault.azure.net/secrets/<name>.");
-            var client = new SecretClient(new Uri($"{uri.Scheme}://{uri.Host}"), SignIn.Value);
+            var client = new SecretClient(new Uri($"{uri.Scheme}://{uri.Host}"), SignIn.Credential);
             var secret = await client.GetSecretAsync(parts[1], parts.Length > 2 ? parts[2] : null, ct);
             text = secret.Value.Value;
         }
@@ -159,7 +153,7 @@ public sealed record SqlExperimentSettings(
             await dev.EnsureContainerAsync(ct);
             return dev;
         }
-        return string.IsNullOrWhiteSpace(FilesContainerUrl) ? null : AzureBlobFiles.FromUrl(new Uri(FilesContainerUrl), SignIn.Value);
+        return string.IsNullOrWhiteSpace(FilesContainerUrl) ? null : AzureBlobFiles.FromUrl(new Uri(FilesContainerUrl), SignIn.Credential);
     }
 
     /// <summary>DEV's key, without Key Vault (tests and the preview).</summary>

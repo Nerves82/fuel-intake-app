@@ -581,3 +581,12 @@ Small deliberate changes from the workbook:
   - everyone on switch-over day: `_Fuel Intake Settings\database.json` in the team folder.
 - Once a laptop is on PROD, real clients it creates or saves go to PROD. Real data waits for the DEV dry run and a
   written OK from NEKCA IT or Steve's supervisor.
+
+## One remembered Microsoft sign-in (2026-12-01)
+
+- Before: the database driver signed in on its own, Key Vault and storage shared another sign-in, and nothing was
+  remembered, so each start opened several browser sign-ins back to back.
+- Now (`SignIn.UseRemembered`, desktop only): all three use one sign-in. The database driver's "Active Directory
+  Interactive" is routed to it (`SqlAuthenticationProvider`). Tokens are kept in the Windows credential cache (encrypted
+  for that Windows user); which account it was is kept in `%LOCALAPPDATA%\FuelIntake\signin-account.json` (no secrets).
+  Later starts are silent until Microsoft asks again. Delete that file to sign in as someone else.
