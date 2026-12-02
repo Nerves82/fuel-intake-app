@@ -191,6 +191,21 @@ public sealed class DatabaseClientStore(
         return fileName;
     }
 
+    /// <summary>
+    /// Takes a file off the client's list (record-keeping: it stays in storage, marked deleted). Audited as FileDeleted.
+    /// False when the client has no file with that name.
+    /// </summary>
+    public async Task<bool> DeleteFileAsync(string clientId, string fileName, CancellationToken ct = default)
+    {
+        var caseId = CaseIdOf(clientId);
+        await using var conn = await repo.OpenAsync(ct);
+        await using var tx = await repo.BeginAsync(conn, ct);
+        var gone = await repo.DeleteDocumentAsync(conn, tx, caseId, Path.GetFileName(fileName), ct);
+        await tx.CommitAsync(ct);
+        if (gone) Log($"file: taken off the client's list (case {caseId})");
+        return gone;
+    }
+
     /// <summary>A file's bytes, or null when the client has no file with that name. Audited as FileOpened.</summary>
     public async Task<byte[]?> ReadFileAsync(string clientId, string fileName, CancellationToken ct = default)
     {

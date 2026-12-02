@@ -104,6 +104,12 @@ public static partial class ActivityLog
         return note;
     }
 
+    /// <summary>Logs that one of the client's documents was deleted (who, when, which file).</summary>
+    public static void DocumentDeleted(IntakeRecord r, StaffStamp by, DateTimeOffset at, string fileName) =>
+        r.Activity.Add(new ActivityEntry { At = at, By = by, Action = DocumentDeletedAction, Changes = [new("Document", fileName, null)] });
+
+    public const string DocumentDeletedAction = "Deleted a document";
+
     /// <summary>Notes about one field (same tab and field key), oldest first.</summary>
     public static IReadOnlyList<StaffNote> NotesAbout(IntakeRecord r, string screen, string key) =>
         r.Notes.Where(n => n.About is { } a && a.Screen == screen && a.Key == key).ToList();

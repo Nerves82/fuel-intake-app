@@ -656,6 +656,14 @@ Small deliberate changes from the workbook:
   next to the client's name; a coloured badge in the clients list (`StatusBadge`, colour by place in the list).
   A status removed from the list stays on the applications that have it, shown as "… · not in the list".
 
+## Deleting client documents (2026-12-02)
+
+- Steve: a way to delete client documents. Print tab → **Client documents**: each PDF has **Delete** with an inline
+  "Yes, delete / Cancel". PDFs only (`ClientDocuments.CanDelete`), never `intake.json`.
+- Deleting can always be undone: folder clients' files go to the Windows Recycle Bin; database clients' files are taken
+  off the list (`crm.Document.DeletedAt`) but the blob stays in storage, audited as `FileDeleted`. The name can be reused.
+- Each deletion is an entry in the client's history ("deleted a document", with the file name).
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

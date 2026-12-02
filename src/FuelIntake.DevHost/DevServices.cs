@@ -147,6 +147,7 @@ public static class DevServices
         public Task<string> SaveAsync(string clientId, string fileName, byte[] content, CancellationToken ct = default) => Task.FromResult(fileName);
         public Task OpenAsync(string location, CancellationToken ct = default) => Task.CompletedTask;
         public Task<string> LocateAsync(string clientId, string fileName, CancellationToken ct = default) => Task.FromResult(fileName);
+        public Task DeleteAsync(string clientId, string fileName, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     /// <summary>The preview keeps everything in memory; it shows the folder card but can't pick a folder.</summary>

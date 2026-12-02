@@ -59,6 +59,12 @@ public interface IFileOutput
 
     /// <summary>Opens a saved file in its usual app, or a client's folder (a client id) in File Explorer.</summary>
     Task OpenAsync(string location, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes one of the client's files, so it can be got back: a folder client's goes to the Windows Recycle Bin; a
+    /// database client's comes off the client's list but stays in storage (and the deletion is audited).
+    /// </summary>
+    Task DeleteAsync(string clientId, string fileName, CancellationToken ct = default);
 }
 
 /// <summary>The Staff list, vendor list and agency settings.</summary>

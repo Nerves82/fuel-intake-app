@@ -192,6 +192,18 @@ public sealed class CaseRepository(string connectionString, ISsnProtector ssns, 
         await AuditAsync(conn, tx, "FileSaved", client, caseId, ct);
     }
 
+    /// <summary>Marks a file deleted (it stays in storage). False when there's no such file.</summary>
+    public async Task<bool> DeleteDocumentAsync(SqlConnection conn, SqlTransaction tx, Guid caseId, string fileName, CancellationToken ct)
+    {
+        await using var cmd = Command(conn, tx,
+            "UPDATE crm.Document SET DeletedAt = SYSDATETIMEOFFSET(), UpdatedBy = @who WHERE CaseId = @case AND FileName = @name AND DeletedAt IS NULL",
+            ("@case", caseId), ("@name", fileName));
+        var n = await cmd.ExecuteNonQueryAsync(ct);
+        if (n == 0) return false;
+        await AuditAsync(conn, tx, "FileDeleted", await ClientOfAsync(conn, tx, caseId, ct), caseId, ct);
+        return true;
+    }
+
     public async Task RenameDocumentAsync(SqlConnection conn, SqlTransaction tx, Guid caseId, string from, string to, CancellationToken ct) =>
         await ExecAsync(conn, tx, "UPDATE crm.Document SET FileName = @to, UpdatedBy = @who WHERE CaseId = @case AND FileName = @from AND DeletedAt IS NULL", ct,
             ("@case", caseId), ("@from", from), ("@to", to));

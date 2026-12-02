@@ -38,6 +38,10 @@ public static class ClientDocuments
         return candidate;
     }
 
+    /// <summary>Which of the client's files staff can delete from the Print tab: PDFs only (never the intake record).</summary>
+    public static bool CanDelete(string fileName) =>
+        fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && Path.GetFileName(fileName) == fileName;
+
     /// <summary>What happened to each picked file.</summary>
     public sealed record Plan(IReadOnlyList<(PickedFile File, string SaveAs)> Add, IReadOnlyList<string> Skipped);
 

@@ -135,6 +135,36 @@ public class FolderlessTests(TestDatabase db) : IClassFixture<TestDatabase>
     }
 
     [SkippableFact]
+    public async Task Deleting_a_file_takes_it_off_the_list_but_keeps_it_in_storage()
+    {
+        NeedsServer();
+        var (store, _, blobs, _) = Make();
+        var c = await store.CreateClientAsync("Testy", "_TEST Deleter");
+        var cache = Path.Combine(Path.GetTempPath(), "fi-test-" + Guid.NewGuid().ToString("N")[..8]);
+        var local = new RecordingOutput();
+        var output = new DatabaseFileOutput(local, store, cache);
+        try
+        {
+            var path = await output.SaveAsync(c.Id, "extra.pdf", Bytes("x"));
+            await output.SaveAsync(c.Id, "keep.pdf", Bytes("y"));
+            await output.DeleteAsync(c.Id, "extra.pdf");
+            Assert.Equal(["keep.pdf"], await store.ListFilesAsync(c.Id));
+            Assert.False(File.Exists(path));                                  // the temporary copy goes too
+            Assert.Equal(2, blobs.Names.Count);                               // record-keeping: storage keeps it
+            Assert.Equal(1, await db.ScalarAsync<int>(
+                $"SELECT COUNT(*) FROM crm.AuditLog WHERE Action = 'FileDeleted' AND CaseId = '{DatabaseClientStore.CaseIdOf(c.Id)}'"));
+            await Assert.ThrowsAsync<FileNotFoundException>(() => output.DeleteAsync(c.Id, "extra.pdf"));
+
+            await output.SaveAsync(c.Id, "extra.pdf", Bytes("again"));        // the name can be used again
+            Assert.Equal("again", File.ReadAllText(await output.LocateAsync(c.Id, "extra.pdf")));
+
+            await output.DeleteAsync("C:\\clients\\x", "a.pdf");              // not a database id: the computer's own folders
+            Assert.Equal("C:\\clients\\x/a.pdf", local.Deleted.Single());
+        }
+        finally { if (Directory.Exists(cache)) Directory.Delete(cache, true); }
+    }
+
+    [SkippableFact]
     public async Task Import_copies_records_and_files_all_or_nothing()
     {
         NeedsServer();
@@ -212,6 +242,8 @@ public class FolderlessTests(TestDatabase db) : IClassFixture<TestDatabase>
         public Task<string> SaveAsync(string clientId, string fileName, byte[] content, CancellationToken ct = default) { Saved.Add(clientId); return Task.FromResult(clientId + "/" + fileName); }
         public Task<string> LocateAsync(string clientId, string fileName, CancellationToken ct = default) => Task.FromResult(clientId + "/" + fileName);
         public Task OpenAsync(string location, CancellationToken ct = default) { Opened.Add(location); return Task.CompletedTask; }
+        public readonly List<string> Deleted = [];
+        public Task DeleteAsync(string clientId, string fileName, CancellationToken ct = default) { Deleted.Add(clientId + "/" + fileName); return Task.CompletedTask; }
     }
 
     private sealed class MemoryLists : IListSource
