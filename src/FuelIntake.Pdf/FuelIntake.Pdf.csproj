@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="PDFsharp" Version="6.2.0" />
+    <!-- PDFsharp 6.2 pulls Pkcs 8.0.1, which has known advisories; use the patched .NET 10 one (as FuelIntake.SqlStore does) -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>
 
   <ItemGroup>
