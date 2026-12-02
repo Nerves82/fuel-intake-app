@@ -52,6 +52,14 @@ public partial class MainWindow : Window
             Path.Combine(StartupLog.AppDataFolder, "WebView2-print")));
         services.AddSingleton<IFileOutput>(database.Files);
         services.AddSingleton<IEmailComposer>(new EmailComposer(Dispatcher));
+        var uploads = new LocalUploadFolders();
+        services.AddSingleton<FuelIntake.Core.Uploads.IUploadFolders>(uploads);
+        // GoEngage upload copies someone forgot to delete on an earlier day
+        _ = Task.Run(async () =>
+        {
+            try { await uploads.CleanUpOldAsync(DateOnly.FromDateTime(DateTime.Now)); }
+            catch (Exception ex) { StartupLog.Write("Couldn't clean up old GoEngage upload folders.", ex); }
+        });
         services.AddSingleton<ICurrentUser>(currentUser);
         services.AddSingleton(BuildHostInfo(sqlLabel));
         foreach (var target in CheckTargets(dataFolder.Root))
