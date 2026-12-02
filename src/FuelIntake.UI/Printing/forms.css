@@ -113,17 +113,24 @@ table.sf-more td { border: 0.75pt solid #000; padding: 6pt 4pt; height: 14pt; }
 .scan-code i { position: absolute; display: block; box-sizing: border-box; border: 0.075in solid #000; background: #000; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .scan-code i[style*="width:0.1in"] { border-width: 0.05in; }
 
-/* State of Vermont: Expedited Seasonal Fuel Request (ExpeditedSeasonalFuelForm.razor) */
-.sheet.esf { font-family: "Times New Roman", Times, serif; font-size: 12pt; }
-.esf-frame { border: 1pt solid #000; height: 100%; box-sizing: border-box; padding: 0.45in 0.4in 0.3in; position: relative; }
-.esf-title { font-weight: 700; font-size: 20pt; text-align: center; margin-bottom: 0.3in; }
+/* State of Vermont: Expedited Seasonal Fuel Request (ExpeditedSeasonalFuelForm.razor), after the state's Word file:
+   half-inch margins, Times headings, Tahoma note */
+.sheet.esf { font-family: "Times New Roman", Times, serif; font-size: 11pt; padding: 0.5in; }
+.esf-page { position: relative; height: 100%; }
+.esf-title { font-weight: 700; font-size: 22pt; text-align: center; margin: 0.05in 0 0.35in; }
 .esf .esf-row { min-height: 0.42in; gap: 0.25in; }
-.esf-caption { margin: 0.04in 0 0.06in 1.4in; font-weight: 700; font-size: 11pt; }
-.esf-status { display: grid; grid-template-columns: 2.4in 1fr; margin-top: 0.3in; }
-.esf-boxes > div { line-height: 1.35; font-weight: 700; }
-.esf-x { display: inline-block; width: 0.2in; text-align: center; }
-.esf-note { margin-top: 0.3in; font-family: Arial, sans-serif; font-size: 11pt; }
-.esf-box { margin-top: 0.4in; width: 6in; height: 1in; background: #ddd; border: 0.5pt solid #bbb; }
-.esf-notes { margin-top: 0.5in; line-height: 1.3; }
-.esf-notes > div { margin-left: 0.6in; }
-.esf-rev { position: absolute; right: 0.6in; bottom: 0.4in; font-weight: 700; }
+.esf-caption { margin: 0.04in 0 0.06in 1.1in; }
+.esf-status { display: grid; grid-template-columns: 1.4in 1fr; margin-top: 0.3in; }
+.esf-boxes { margin-top: 0.15in; }
+.esf-boxes > div { line-height: 1.3; }
+.esf-x { display: inline-block; width: 0.2in; text-align: center; font-weight: 700; }
+.esf-note { margin-top: 0.25in; font-family: Tahoma, Verdana, sans-serif; font-size: 10.5pt; }
+.esf-sign { margin: 0.55in 0 0 0; width: 5.3in; border: 0.75pt solid #000; padding: 0.06in 0.08in 0.1in; }
+.esf-sign-lines { display: flex; justify-content: space-between; margin-top: 0.35in; text-align: center; }
+.esf-sign-lines > div:first-child { width: 3.1in; }
+.esf-sign-lines > div:last-child { width: 1.3in; }
+.esf-line { border-bottom: 0.75pt solid #000; height: 0.1in; margin-bottom: 0.08in; }
+.esf-notes { margin-top: 0.55in; line-height: 1.3; }
+.esf-notes > div { margin-left: 0.5in; }
+.esf-big { font-size: 13pt; }
+.esf-rev { position: absolute; right: 0.4in; bottom: 0.1in; }
