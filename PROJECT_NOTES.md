@@ -656,6 +656,16 @@ Small deliberate changes from the workbook:
   next to the client's name; a coloured badge in the clients list (`StatusBadge`, colour by place in the list).
   A status removed from the list stays on the applications that have it, shown as "… · not in the list".
 
+## To-dos (2026-12-02)
+
+- Steve: to-dos on an application, part of notes, with a prominent notice while it's open and a badge in the list.
+  A to-do is a `StaffNote` with `IsTodo` (+ optional `Due`, and `DoneAt`/`DoneBy` once finished). Notes panel: tick
+  **To-do** (optional due date) before adding; open to-dos are pinned at the top with a tick box; done ones stay in
+  the notes, struck through, with who finished them. Adding, finishing and reopening are logged in the history.
+- Open to-dos show in a banner at the top of every application tab (overdue first, in red; **Done** on each), as a
+  count on the header's Notes button, and as a "⚑ 2 to-dos" badge in the clients list (red with "· 1 overdue").
+  `TodoSummary` (Core) does the counting; overdue = due date before today.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

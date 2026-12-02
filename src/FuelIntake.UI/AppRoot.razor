@@ -52,6 +52,7 @@ else
     <NotesPanel />
     <RulesPanel />
     <main class="page @(Session.NotesOpen ? "with-notes" : "") @(Session.RulesOpen ? "with-rules" : "")">
+        @if (Session.Screen is not (Screen.Clients or Screen.Settings or Screen.Check or Screen.Verify)) { <TodoBanner /> }
         <CascadingValue Value="@(new FieldScope(Session.Screen))">
         @switch (Session.Screen)
         {
