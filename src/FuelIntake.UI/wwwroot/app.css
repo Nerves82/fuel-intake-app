@@ -450,3 +450,26 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .badge.status.st-6, :root[data-theme="dark"] .status-pick.st-6 { background: #16323f; color: #9fd3ee; }
 :root[data-theme="dark"] .badge.status.st-7, :root[data-theme="dark"] .status-pick.st-7 { background: #333; color: #ddd; }
 :root[data-theme="dark"] .badge.status.st-8, :root[data-theme="dark"] .status-pick.st-8 { background: #45202a; color: #f3a7b3; }
+
+/* To-dos: banner above the tabs, badge in the clients list and header, pinned in the notes panel */
+.todo-banner { border: 1px solid #d9a400; border-left: 6px solid #d9a400; background: #fff6d6; color: #4a3800; border-radius: 6px;
+    padding: .5rem .8rem; margin: 0 0 1rem; }
+.todo-banner.overdue { border-color: #c62828; background: #ffe4e4; color: #5a1010; }
+.todo-banner .todo-head { display: flex; gap: .8rem; align-items: center; }
+.todo-banner ul { list-style: none; margin: .4rem 0 0; padding: 0; }
+.todo-banner li { display: flex; gap: .6rem; align-items: baseline; padding: .2rem 0; flex-wrap: wrap; }
+.todo-banner li.late .text { font-weight: 700; }
+.todo-banner .meta { font-size: .85rem; opacity: .85; display: inline-flex; gap: .3rem; align-items: baseline; }
+.badge.todo { background: #fff1c7; color: #6b4d00; font-weight: 700; border-radius: 999px; }
+.badge.todo.overdue { background: #c62828; color: #fff; }
+.notes-list li.todo.open { border-left: 4px solid #d9a400; padding-left: .5rem; }
+.notes-list li.todo.open.late { border-left-color: #c62828; }
+.notes-list li.todo.done .text { text-decoration: line-through; opacity: .65; }
+.todo-check { font-weight: 600; margin: .15rem 0; }
+.todo-check .due { font-weight: 400; margin-left: .4rem; }
+.notes-list li.late .due { color: #c62828; font-weight: 700; }
+.todo-options { display: flex; gap: 1rem; align-items: center; margin: .3rem 0; }
+:root[data-theme="dark"] .todo-banner { background: #3a3012; color: #f3dc8f; border-color: #b08700; }
+:root[data-theme="dark"] .todo-banner.overdue { background: #451c1c; color: #f6b3b3; border-color: #e05555; }
+:root[data-theme="dark"] .badge.todo { background: #3d3217; color: #f2d78a; }
+:root[data-theme="dark"] .badge.todo.overdue { background: #e05555; color: #fff; }

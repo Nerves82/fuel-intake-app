@@ -95,13 +95,31 @@ public static partial class ActivityLog
     }
 
     /// <summary>Adds a note by <paramref name="by"/> and logs it.</summary>
-    public static StaffNote AddNote(IntakeRecord r, StaffStamp by, DateTimeOffset at, string text, NoteFieldRef? about = null)
+    public static StaffNote AddNote(IntakeRecord r, StaffStamp by, DateTimeOffset at, string text, NoteFieldRef? about = null,
+        bool todo = false, DateOnly? due = null)
     {
-        var note = new StaffNote { At = at, By = by, Text = text.Trim(), About = about };
+        var note = new StaffNote { At = at, By = by, Text = text.Trim(), About = about, IsTodo = todo, Due = todo ? due : null };
         r.Notes.Add(note);
-        r.Activity.Add(new ActivityEntry { At = at, By = by, Action = "Added a note",
-            Changes = [new(about is null ? "Note" : $"Note about {about.Label}", null, Preview(note.Text))] });
+        var what = todo ? "To-do" : "Note";
+        r.Activity.Add(new ActivityEntry { At = at, By = by, Action = todo ? "Added a to-do" : "Added a note",
+            Changes = [new(about is null ? what : $"{what} about {about.Label}", null,
+                Preview(note.Text) + (note.Due is { } d ? $" (due {d:MM/dd/yyyy})" : ""))] });
         return note;
+    }
+
+    /// <summary>Marks a to-do done (or open again) and logs who did it.</summary>
+    public static bool SetTodoDone(IntakeRecord r, string noteId, bool done, StaffStamp by, DateTimeOffset at)
+    {
+        var note = r.Notes.FirstOrDefault(n => n.Id == noteId && n.IsTodo);
+        if (note is null || (note.DoneAt is not null) == done) return false;
+        note.DoneAt = done ? at : null;
+        note.DoneBy = done ? by : null;
+        r.Activity.Add(new ActivityEntry
+        {
+            At = at, By = by, Action = done ? "Finished a to-do" : "Reopened a to-do",
+            Changes = [new("To-do", done ? "open" : "done", Preview(note.Text) + (done ? " (done)" : " (open)"))],
+        });
+        return true;
     }
 
     /// <summary>Notes about one field (same tab and field key), oldest first.</summary>
