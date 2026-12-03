@@ -42,7 +42,7 @@
         <table class="lines">
             <thead><tr><th></th><th>Paid in last 30 days</th><th>Bills</th></tr></thead>
             <tbody>
-                @foreach (var line in IncomeExpenseCatalog.ExpenseLines)
+                @foreach (var line in IncomeExpenseCatalog.ExpenseEntryLines)
                 {
                     <tr>
                         <td>@line.Label</td>

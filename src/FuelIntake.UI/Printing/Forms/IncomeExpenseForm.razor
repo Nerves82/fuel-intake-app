@@ -10,7 +10,7 @@
         <tr><th>Gross Income</th><td>Monthly Amount ($)</td><th>Expenses</th><td>Paid in Last 30 Days ($)</td><td>Bills ($)</td></tr>
         @for (var i = 0; i < exp.Count; i++)
         {
-            var e = ie.Expenses.GetValueOrDefault(exp[i].Key);
+            var e = IncomeExpenseCatalog.Printed(ie.Expenses, exp[i].Key); // Phone/WIFI: phone + WiFi added together
             <tr>
                 @if (i < 10)
                 {

@@ -169,7 +169,7 @@ public static partial class ActivityLog
             }
             if (p > 0 && parts[p - 1] == "expenses")
             {
-                words.Add(IncomeExpenseCatalog.ExpenseLines.FirstOrDefault(l => l.Key == raw)?.Label ?? raw);
+                words.Add(IncomeExpenseCatalog.ExpenseLabel(raw));
                 continue;
             }
             var m = IndexPart().Match(raw);

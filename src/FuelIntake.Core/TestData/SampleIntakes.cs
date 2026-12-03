@@ -319,6 +319,7 @@ public static class SampleIntakes
         r.Application.Referrals.CommunityConnections = true;
         r.IncomeExpenses.Income["Unemployment"] = 720m;
         r.IncomeExpenses.Expenses["Phone"] = new() { PaidLast30Days = 45m, Bill = 45m };
+        r.IncomeExpenses.Expenses["Internet"] = new() { PaidLast30Days = 60m, Bill = 60m };
         r.FuelElectric.FuelType = "Kerosene";
         r.FuelElectric.FuelOrder.Authorized = true; r.FuelElectric.FuelOrder.Date = today;
         r.FuelElectric.FuelOrder.TankSize = "55 gal drum"; r.FuelElectric.FuelOrder.FuelRemaining = "Empty";
