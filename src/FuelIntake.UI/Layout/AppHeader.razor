@@ -1,5 +1,6 @@
 @implements IDisposable
 @inject IntakeSession Session
+@inject ClientFiles Files
 @inject HostInfo Host
 @inject FuelIntake.Core.Storage.IFileOutput Output
 @inject Microsoft.JSInterop.IJSRuntime JS
@@ -54,14 +55,7 @@
             }
         </button>
         <button class="secondary @(Session.RulesOpen ? "on" : "")" @onclick="Session.ToggleRules" title="Show or hide the Vermont Crisis Fuel rules">Rules</button>
-        @if (FuelIntake.Core.Storage.ClientStorage.IsDatabaseClient(Session.Folder?.Id ?? ""))
-        {
-            <button class="secondary" @onclick="OpenFolder" title="Show copies of this client's files (PDFs, scans) in File Explorer. Changing a copy doesn't change the stored file.">Open files</button>
-        }
-        else
-        {
-            <button class="secondary" @onclick="OpenFolder" title="Open this client's folder in File Explorer">Open folder</button>
-        }
+        <button class="secondary" @onclick="OpenFolder" title="Copies of this client's PDFs in Documents\Fuel Intake Files, easy to pick from GoEngage, PDFCraft or any Open window. A PDF saved there can be added to the client's files on the Print tab.">Client files</button>
         <button class="secondary" @onclick="Session.CloseAsync">Close client</button>
         @ThemeButton
     }
@@ -99,9 +93,9 @@
 
     private async Task OpenFolder()
     {
-        if (Session.Folder is not { } f) return;
-        try { await Output.OpenAsync(f.Id); }
-        catch (Exception ex) { Session.ShowNotice("Couldn't open the folder: " + ex.Message); }
+        if (Session.Folder is null) return;
+        try { await Files.OpenAsync(); }
+        catch (Exception ex) { Session.ShowNotice("Couldn't open the client files folder: " + ex.Message); }
     }
 
     // ---- light / dark mode: System → Light → Dark → System …

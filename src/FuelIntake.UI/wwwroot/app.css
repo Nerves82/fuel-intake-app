@@ -484,4 +484,9 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .todo-banner.overdue { background: #451c1c; color: #f6b3b3; border-color: #e05555; }
 :root[data-theme="dark"] .badge.todo { background: #3d3217; color: #f2d78a; }
 :root[data-theme="dark"] .badge.todo.overdue { background: #e05555; color: #fff; }
+/* Print tab: PDFs found in the client files folder that aren't the client's files yet */
+.new-files { border: 1px solid var(--accent, #2e7d32); border-left-width: 4px; border-radius: 6px; padding: .5rem .75rem; margin: .5rem 0 .75rem; }
+.new-files ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+.new-files li { margin: .2rem 0; }
+.new-files li button { margin-left: .5rem; }
 .screen-error h2 { color: var(--danger, #a4262c); }

@@ -707,6 +707,25 @@ Small deliberate changes from the workbook:
   `Internet` ("WiFi/Internet", new key); the worksheet still prints one **Phone/WIFI** line with their sum
   (`IncomeExpenseCatalog.Printed`). Totals count both. Older files keep their combined amount under `Phone`.
 
+## Client files folder in Documents (2026-12-03)
+
+- Steve: client PDFs are too deep to reach from file pickers (GoEngage, PDFCraft, others). Database clients' copies
+  were in %LOCALAPPDATA%\FuelIntake\open-files\<case id>, wiped at every start.
+- Now each client gets `Documents\Fuel Intake Files\<Last, First>` (`ClientFilesFolder`), filled with copies of
+  their PDFs by **Client files** (header) / **Open client files folder** (Print tab). **Copy path** next to each
+  document copies its path there (paste into any picker's File name box). The Fuel Intake Files folder is pinned to
+  Quick Access once per person (`pintohome`, no admin).
+- Copies only. A hidden manifest per folder (client id, last opened, SHA-256 of each copy) lets the app tell its own
+  untouched copies from PDFs saved there by another program (**new**) or copies someone changed (**changed**). Those
+  are listed on the Print tab with **Add to client's files** (a changed copy is added as "name (2)", never over the
+  original). Saving or adding a PDF in the app puts its copy there too; copies of deleted files are removed.
+- Folders not opened for 3 days are cleared at start-up, except ones holding a PDF not added yet. Two clients with the
+  same name get "(2)"; a renamed client's folder is renamed. Folders without the manifest are never touched.
+- Steve chose to combine with the GoEngage upload: **Prepare for upload** now fills
+  `Fuel Intake Files\<client>\GoEngage upload` (older "GoEngage Uploads for …" folders are still cleaned up).
+- Same privacy exception as the upload folders (Documents, Steve's call). If Documents is redirected to OneDrive the
+  copies sync there too.
+
 ## Single-form PDFs named after the form; screen errors no longer close the app (2026-12-03)
 
 - Steve: if only one form is selected, name the PDF after it. `PacketCatalog.CustomPattern` gives
