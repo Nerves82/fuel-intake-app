@@ -55,11 +55,20 @@ public partial class MainWindow : Window
         var uploads = new LocalUploadFolders();
         services.AddSingleton<FuelIntake.Core.Uploads.IUploadFolders>(uploads);
         services.AddSingleton<FuelIntake.Core.Uploads.IPdfMerger, FuelIntake.Pdf.PdfSharpMerger>();
-        // GoEngage upload copies someone forgot to delete on an earlier day
+        var clientFiles = LocalClientFilesFolders.Create(Dispatcher, StartupLog.AppDataFolder);
+        services.AddSingleton<FuelIntake.Core.Documents.IClientFilesFolders>(clientFiles);
+        services.AddSingleton<ClientFiles>();
+        // GoEngage upload copies someone forgot to delete on an earlier day; client files folders unused for days
         _ = Task.Run(async () =>
         {
             try { await uploads.CleanUpOldAsync(DateOnly.FromDateTime(DateTime.Now)); }
             catch (Exception ex) { StartupLog.Write("Couldn't clean up old GoEngage upload folders.", ex); }
+            try
+            {
+                var cleared = await clientFiles.CleanUpAsync(DateTimeOffset.Now);
+                if (cleared > 0) StartupLog.Write($"Cleared {cleared} unused client files folder(s).");
+            }
+            catch (Exception ex) { StartupLog.Write("Couldn't clean up client files folders.", ex); }
         });
         services.AddSingleton<ICurrentUser>(currentUser);
         services.AddSingleton(BuildHostInfo(sqlLabel));

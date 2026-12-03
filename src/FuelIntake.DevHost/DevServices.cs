@@ -50,6 +50,8 @@ public static class DevServices
         services.AddSingleton<IDataFolder, PreviewDataFolder>();
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets, FuelIntake.Core.TestData.MemoryTestDataSets>();
         services.AddScoped<IntakeSession>();
+        services.AddScoped<ClientFiles>();
+        services.AddSingleton<FuelIntake.Core.Documents.IClientFilesFolders, NoClientFiles>();
         services.AddScoped<FuelIntake.UI.Printing.PacketRenderer>();
         services.AddSingleton<IPdfPrinter, NoPdf>();
         services.AddSingleton<IFileOutput, NoFiles>();
@@ -168,6 +170,24 @@ public static class DevServices
         public Task<IReadOnlyList<RecentClient>> GetAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<RecentClient>>(list);
         public Task TouchAsync(ClientFolderInfo client, DateTimeOffset at, CancellationToken ct = default)
         { list = RecentClientList.Touch(list, client, at); return Task.CompletedTask; }
+    }
+
+    /// <summary>The browser preview has no Documents folder: nothing is copied anywhere.</summary>
+    private sealed class NoClientFiles : FuelIntake.Core.Documents.IClientFilesFolders
+    {
+        private static FuelIntake.Core.Documents.ClientFolder Folder(string? first, string? last) =>
+            new("(preview)", FuelIntake.Core.Documents.ClientFilesFolder.FolderName(first, last), [], []);
+        public Task<FuelIntake.Core.Documents.ClientFolder?> FindAsync(string clientId, IReadOnlyCollection<string> clientFiles, CancellationToken ct = default) =>
+            Task.FromResult<FuelIntake.Core.Documents.ClientFolder?>(null);
+        public Task<FuelIntake.Core.Documents.ClientFolder> SyncAsync(string clientId, string? first, string? last, IReadOnlyList<(string Name, string Source)> files, CancellationToken ct = default) =>
+            Task.FromResult(Folder(first, last));
+        public Task<string> EnsureAsync(string clientId, string? first, string? last, CancellationToken ct = default) =>
+            Task.FromResult(FuelIntake.Core.Documents.ClientFilesFolder.FolderName(first, last));
+        public Task PutAsync(string clientId, string name, byte[] content, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<byte[]> ReadAsync(string clientId, string name, CancellationToken ct = default) => throw new NotSupportedException("Not in the browser preview.");
+        public Task AcknowledgeAsync(string clientId, string name, CancellationToken ct = default) => Task.CompletedTask;
+        public Task OpenAsync(string clientId, CancellationToken ct = default) => throw new NotSupportedException("Not in the browser preview.");
+        public Task<int> CleanUpAsync(DateTimeOffset now, CancellationToken ct = default) => Task.FromResult(0);
     }
 
     private sealed class FakeUser : ICurrentUser

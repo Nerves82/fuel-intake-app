@@ -10,6 +10,7 @@
 @inject FuelIntake.Core.Import.IFilePicker Picker
 @inject FuelIntake.Core.Uploads.IPdfMerger Merger
 @inject IJSRuntime JS
+@inject ClientFiles Files
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -51,7 +52,34 @@
 }
 
 <section class="card client-docs">
-    <h2>Client documents</h2>
+    <div class="row-between">
+        <h2>Client documents</h2>
+        <button class="secondary" disabled="@docBusy" @onclick="OpenClientFiles"
+                title="Copies of the client's PDFs in Documents\@FuelIntake.Core.Documents.ClientFilesFolder.RootName, easy to pick from GoEngage, PDFCraft or any other program">Open client files folder</button>
+    </div>
+    <p class="note small"><strong>Client files folder</strong>: Documents → @FuelIntake.Core.Documents.ClientFilesFolder.RootName →
+        @(clientFolder?.Name ?? FuelIntake.Core.Documents.ClientFilesFolder.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName))
+        (also under Quick Access in any Open window). It holds copies: a PDF saved there from another program shows up below to add
+        to the client's files. Copies are cleared after @((int)FuelIntake.Core.Documents.ClientFilesFolder.KeepUnused.TotalDays) days unused; a PDF not added yet is kept.</p>
+    @if (clientFolder is { } cf && cf.Unsaved.Any())
+    {
+        <div class="new-files">
+            <strong>In the client files folder, not in the client's files yet:</strong>
+            <ul>
+                @foreach (var n in cf.New)
+                {
+                    var name = n;
+                    <li>@name <button class="small" disabled="@docBusy" @onclick="() => AddFromFolder(name)">Add to client's files</button></li>
+                }
+                @foreach (var n in cf.Changed)
+                {
+                    var name = n;
+                    <li>@name <span class="note small">(changed copy: added as a new file, the original stays)</span>
+                        <button class="small" disabled="@docBusy" @onclick="() => AddFromFolder(name)">Add to client's files</button></li>
+                }
+            </ul>
+        </div>
+    }
     <p class="note">The client's PDFs: saved packets, scans and documents added here. <strong>Add PDF documents</strong> copies PDFs
         from this computer (proof of income, a disconnect notice, a signed page…) into the client's files; the originals stay
         where they are, and a file with the same name as one already here is added as "name (2)".</p>
@@ -71,6 +99,7 @@
                 var name = d;
                 <li>
                     @name <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button>
+                    <button class="link" disabled="@docBusy" @onclick="() => CopyPath(name)" title="Copies where this PDF is in the client files folder: paste it into the File name box of any Open window">Copy path</button>
                     @if (FuelIntake.Core.Documents.ClientDocuments.CanDelete(name))
                     {
                         @if (confirmDelete == name)
@@ -99,7 +128,7 @@
 <section class="card goengage-upload">
     <h2>Upload to GoEngage</h2>
     <p class="note">GoEngage's file picker can't easily reach the client's files. <strong>Prepare for upload</strong> puts the
-        PDFs to upload into <strong>Documents\@UploadName</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
+        PDFs to upload into the client's files folder, <strong>Documents\@FuelIntake.Core.Documents.ClientFilesFolder.RootName\@(clientFolder?.Name ?? FuelIntake.Core.Documents.ClientFilesFolder.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName))\@FuelIntake.Core.Documents.ClientFilesFolder.UploadSubfolder</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
         are never included. Delete the folder when the upload is done; the app also removes any left over from an earlier day.</p>
     @if (upFiles is null)
     {
@@ -196,13 +225,50 @@
     private bool upBusy, upError;
 
     private string ClientName => $"{Session.Record!.Client.FirstName?.Trim()} {Session.Record.Client.LastName?.Trim()}".Trim();
-    private string UploadName => FuelIntake.Core.Uploads.GoEngageUploads.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName);
+    /// <summary>"Fuel Intake Files\Sampleton, Testy\GoEngage upload" (relative to Documents) once the client has a files folder.</summary>
+    private string? upName;
 
     // Client documents
     private IReadOnlyList<string>? docs;
     private string? docMessage;
     private bool docBusy, docError;
     private string? confirmDelete;
+    private FuelIntake.Core.Documents.ClientFolder? clientFolder;
+
+    private async Task OpenClientFiles()
+    {
+        docBusy = true; docMessage = null; docError = false;
+        try { clientFolder = await Files.OpenAsync(); }
+        catch (Exception ex) { docError = true; docMessage = "Couldn't open the client files folder: " + ex.Message; }
+        finally { docBusy = false; }
+    }
+
+    private async Task CopyPath(string name)
+    {
+        docBusy = true; docMessage = null; docError = false;
+        try
+        {
+            var path = await Files.PathOfAsync(name);
+            clientFolder = await Files.CheckAsync();
+            await JS.InvokeVoidAsync("fuelIntake.copy", path);
+            docMessage = $"Copied: {path}. In GoEngage, PDFCraft or any Open window, paste it into the File name box and press Enter.";
+        }
+        catch (Exception ex) { docError = true; docMessage = $"Couldn't copy where {name} is: " + ex.Message; }
+        finally { docBusy = false; }
+    }
+
+    private async Task AddFromFolder(string name)
+    {
+        docBusy = true; docMessage = null; docError = false;
+        try
+        {
+            var saved = await Files.AddToClientAsync(name);
+            docMessage = saved == name ? $"Added {name} to the client's files." : $"Added the changed {name} to the client's files as {saved}; the original is unchanged.";
+            await LoadUploadsAsync();
+        }
+        catch (Exception ex) { docError = true; docMessage = $"Couldn't add {name}: " + ex.Message; }
+        finally { docBusy = false; }
+    }
 
     private async Task DeleteDoc(string name)
     {
@@ -229,6 +295,7 @@
             foreach (var (file, saveAs) in plan.Add)
             {
                 await Output.SaveAsync(Session.Folder!.Id, saveAs, file.Content);
+                await Files.SavedAsync(saveAs, file.Content);
                 added.Add(saveAs);
             }
             await LoadUploadsAsync();
@@ -262,7 +329,9 @@
             }
             upFiles = uploadable;
             keptBack = FuelIntake.Core.Uploads.GoEngageUploads.KeptBack(files);
-            upFolder = await Uploads.FindAsync(UploadName);
+            clientFolder = await Files.CheckAsync();
+            upName = clientFolder is null ? null : FuelIntake.Core.Documents.ClientFilesFolder.UploadFolder(clientFolder.Name);
+            upFolder = upName is null ? null : await Uploads.FindAsync(upName);
         }
         catch (Exception ex)
         {
@@ -337,8 +406,10 @@
                     }
                 }
             }
-            upFolder = await Uploads.FillAsync(UploadName, files);
-            upMessage = $"Put {files.Count} PDF{(files.Count == 1 ? "" : "s")} in Documents\\{UploadName}: {string.Join(", ", files.Select(f => f.Name))}. In GoEngage, pick them from there."
+            upName = await Files.UploadFolderAsync(create: true);
+            upFolder = await Uploads.FillAsync(upName!, files);
+            clientFolder = await Files.CheckAsync();
+            upMessage = $"Put {files.Count} PDF{(files.Count == 1 ? "" : "s")} in Documents\\{upName}: {string.Join(", ", files.Select(f => f.Name))}. In GoEngage, pick them from there."
                 + (notes.Count == 0 ? "" : " Note: " + string.Join(". ", notes) + ".");
             upError = files.Count == 0;
         }
@@ -349,8 +420,8 @@
     private async Task OpenUpload()
     {
         upMessage = null; upError = false;
-        try { await Uploads.OpenAsync(UploadName); }
-        catch (Exception ex) { upError = true; upMessage = "Couldn't open the folder: " + ex.Message; upFolder = await Uploads.FindAsync(UploadName); }
+        try { await Uploads.OpenAsync(upName ?? throw new InvalidOperationException("there's no upload folder yet")); }
+        catch (Exception ex) { upError = true; upMessage = "Couldn't open the folder: " + ex.Message; upFolder = upName is null ? null : await Uploads.FindAsync(upName); }
     }
 
     private async Task DeleteUpload()
@@ -358,7 +429,7 @@
         upBusy = true; upMessage = null; upError = false;
         try
         {
-            await Uploads.DeleteAsync(UploadName);
+            if (upName is not null) await Uploads.DeleteAsync(upName);
             upFolder = null;
             upMessage = "Upload folder deleted. The client's own PDFs are untouched.";
         }
@@ -427,6 +498,7 @@
             var pdf = await Printer.PrintAsync(html);
             var name = ClientFolders.SafeName(fileName.Trim()) + ".pdf";
             savedAt = await Output.SaveAsync(Session.Folder!.Id, name, pdf);
+            await Files.SavedAsync(Path.GetFileName(savedAt), pdf);
             message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} form{(selected.Count == 1 ? "" : "s")}).";
             isError = false;
             await LoadUploadsAsync();
