@@ -40,6 +40,7 @@ public sealed record FieldScope(Screen Screen, string? Context = null)
         Screen.Application => "Application",
         Screen.IncomeExpenses => "Income & Expenses",
         Screen.FuelElectric => "Fuel & Electric",
+        Screen.Access => "ACCESS",
         _ => s.ToString(),
     };
 
