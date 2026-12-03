@@ -62,6 +62,7 @@ public partial class MainWindow : Window
             catch (Exception ex) { StartupLog.Write("Couldn't clean up old GoEngage upload folders.", ex); }
         });
         services.AddSingleton<ICurrentUser>(currentUser);
+        services.AddSingleton<IAppLog, StartupLogWriter>();
         services.AddSingleton(BuildHostInfo(sqlLabel));
         foreach (var target in CheckTargets(dataFolder.Root))
             services.AddSingleton(target);

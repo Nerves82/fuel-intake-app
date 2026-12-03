@@ -42,6 +42,7 @@ public static class DevServices
             services.AddSingleton<IClientStore, MemoryClientStore>();
         services.AddSingleton<IListSource, FakeLists>();
         services.AddSingleton<ICurrentUser>(new FakeUser());
+        services.AddSingleton<IAppLog, ConsoleLog>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new HostInfo("0.0.0-dev (preview)", "Web (preview)", Environment.MachineName, contentRoot,
             System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription, "Browser"));
@@ -168,6 +169,11 @@ public static class DevServices
         public Task<IReadOnlyList<RecentClient>> GetAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<RecentClient>>(list);
         public Task TouchAsync(ClientFolderInfo client, DateTimeOffset at, CancellationToken ct = default)
         { list = RecentClientList.Touch(list, client, at); return Task.CompletedTask; }
+    }
+
+    private sealed class ConsoleLog : IAppLog
+    {
+        public void Write(string message, Exception? ex = null) => Console.WriteLine($"{message}: {ex}");
     }
 
     private sealed class FakeUser : ICurrentUser

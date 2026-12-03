@@ -29,3 +29,9 @@ public static class StartupLog
         }
     }
 }
+
+/// <summary>The screens' errors go to the same daily log file.</summary>
+public sealed class StartupLogWriter : FuelIntake.Core.Hosting.IAppLog
+{
+    public void Write(string message, Exception? ex = null) => StartupLog.Write(message, ex);
+}

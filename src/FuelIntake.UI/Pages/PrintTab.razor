@@ -38,7 +38,7 @@
     @if (message is not null) { <p class="@(isError ? "problem" : "ok")">@message</p> }
     @if (savedAt is not null)
     {
-        <p><button class="link" @onclick="() => Output.OpenAsync(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
+        <p><button class="link" @onclick="OpenSaved">Open @Path.GetFileName(savedAt)</button></p>
     }
 </section>
 
@@ -240,6 +240,12 @@
         finally { docBusy = false; }
     }
 
+    private async Task OpenSaved()
+    {
+        try { if (savedAt is not null) await Output.OpenAsync(savedAt); }
+        catch (Exception ex) { isError = true; message = $"Couldn't open {Path.GetFileName(savedAt)}: " + ex.Message; }
+    }
+
     private async Task OpenDoc(string name)
     {
         docMessage = null; docError = false;
@@ -382,8 +388,10 @@
 
     private void Toggle(FormId f, bool on)
     {
-        // a custom selection's name says "staff_only" while it has a staff-only form, so it's never copied for GoEngage
-        var autoNamed = fileName == Name(PacketCatalog.CustomFileNamePattern) || fileName == Name(PacketCatalog.CustomStaffOnlyFileNamePattern);
+        // the name follows the selection while it's one the tab made: one form is named after it ("…_fuel_order_…"),
+        // a custom selection says "staff_only" while it has a staff-only form (never copied for GoEngage);
+        // a name staff typed is kept
+        var autoNamed = PacketCatalog.AutoNamePatterns.Any(p => fileName == Name(p));
         if (on) selected.Add(f); else selected.Remove(f);
         if (packIndex >= 0 || autoNamed) { packIndex = -1; fileName = Name(PacketCatalog.CustomPattern(selected)); }
     }

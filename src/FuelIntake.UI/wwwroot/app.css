@@ -484,3 +484,4 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .todo-banner.overdue { background: #451c1c; color: #f6b3b3; border-color: #e05555; }
 :root[data-theme="dark"] .badge.todo { background: #3d3217; color: #f2d78a; }
 :root[data-theme="dark"] .badge.todo.overdue { background: #e05555; color: #fff; }
+.screen-error h2 { color: var(--danger, #a4262c); }
