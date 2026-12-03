@@ -99,7 +99,8 @@
         }
         <p class="note">For best results, clients fill in the app's own forms:
             <button class="link" disabled="@busy" @onclick="PrintBlank">Print blank forms for clients</button>
-            (Intake pages 1 and 2 and the Income/Expense Worksheet). The squares in their corners let the app find every answer
+            (Intake pages 1 and 2 and the Income/Expense Worksheet; any other blank packs are under
+            <button class="link" @onclick="() => Session.Go(Screen.BlankPaperwork)">Blank paperwork</button>). The squares in their corners let the app find every answer
             box on the scan, read the ticks and read each answer on its own. Other forms are still read, less reliably.</p>
         @if (paperError is not null) { <p class="problem">@paperError</p> }
         @if (pending.Count > 0)

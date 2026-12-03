@@ -9,6 +9,7 @@
 @inject FuelIntake.Core.Uploads.IUploadFolders Uploads
 @inject FuelIntake.Core.Import.IFilePicker Picker
 @inject FuelIntake.Core.Uploads.IPdfMerger Merger
+@inject IJSRuntime JS
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -19,41 +20,7 @@
     <p class="problem">There @(errors == 1 ? "is 1 error" : $"are {errors} errors") on the <button class="link" @onclick="() => Session.Go(Screen.Review)">Review</button> tab. You can still print, but check them first.</p>
 }
 
-<div class="two-col">
-    <section class="card">
-        <h2>Pack</h2>
-        @for (var i = 0; i < PacketCatalog.Packs.Count; i++)
-        {
-            var index = i;
-            var pack = PacketCatalog.Packs[i];
-            <label class="radio block">
-                <input type="radio" name="pack" checked="@(packIndex == index)" @onchange="() => PickPack(index)" />
-                <span>@pack.Name</span>
-            </label>
-        }
-        <label class="radio block">
-            <input type="radio" name="pack" checked="@(packIndex == -1)" @onchange="() => PickPack(-1)" />
-            <span>Custom selection</span>
-        </label>
-    </section>
-
-    <section class="card">
-        <h2>Forms in this PDF</h2>
-        @foreach (var f in PacketCatalog.AllForms)
-        {
-            var form = f;
-            <label class="check">
-                <input type="checkbox" checked="@selected.Contains(form)" @onchange="e => Toggle(form, e.Value is true)" />
-                <span>@PacketCatalog.Title(form)</span>
-                @if (PacketCatalog.IsStaffOnly(form)) { <span class="badge staff">staff only</span> }
-            </label>
-        }
-        @if (selected.Any(PacketCatalog.IsStaffOnly))
-        {
-            <p class="note warn">Contains SSNs and income — keep with the file, don't upload to GoEngage.</p>
-        }
-    </section>
-</div>
+<PacketPicker PackIndex="packIndex" Selected="selected" PackPicked="PickPack" FormToggled="t => Toggle(t.Form, t.On)" />
 
 <section class="card">
     <div class="grid">
@@ -66,7 +33,7 @@
     <label class="check"><input type="checkbox" @bind="openAfter" /><span>Open the PDF after saving</span></label>
     <div class="actions">
         <button disabled="@(busy || selected.Count == 0 || string.IsNullOrWhiteSpace(fileName))" @onclick="Save">@(busy ? "Saving…" : "Save PDF")</button>
-        <button class="secondary" disabled="@(busy || selected.Count == 0)" @onclick="Preview">Preview</button>
+        <button class="secondary" disabled="@(busy || previewing || selected.Count == 0)" @onclick="Preview">@(previewing ? "Making preview…" : "Preview")</button>
     </div>
     @if (message is not null) { <p class="@(isError ? "problem" : "ok")">@message</p> }
     @if (savedAt is not null)
@@ -74,6 +41,14 @@
         <p><button class="link" @onclick="() => Output.OpenAsync(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
     }
 </section>
+
+@if (previewHtml is not null)
+{
+    <section class="card" id="print-preview">
+        <div class="row-between"><h2>Preview</h2><button class="link" @onclick="() => previewHtml = null">Close preview</button></div>
+        <iframe class="preview" srcdoc="@previewHtml" title="Preview of the forms"></iframe>
+    </section>
+}
 
 <section class="card client-docs">
     <h2>Client documents</h2>
@@ -201,19 +176,11 @@
     @if (upMessage is not null) { <p class="@(upError ? "problem" : "ok")">@upMessage</p> }
 </section>
 
-@if (previewHtml is not null)
-{
-    <section class="card">
-        <div class="row-between"><h2>Preview</h2><button class="link" @onclick="() => previewHtml = null">Close preview</button></div>
-        <iframe class="preview" srcdoc="@previewHtml"></iframe>
-    </section>
-}
-
 @code {
     private int packIndex = 2; // Application Forms Pack
     private HashSet<FormId> selected = [];
     private string fileName = "";
-    private bool openAfter = true, busy, isError;
+    private bool openAfter = true, busy, isError, previewing, scrollToPreview;
     private string? message, savedAt, previewHtml;
 
     protected override async Task OnInitializedAsync()
@@ -428,9 +395,26 @@
 
     private PrintContext Context() => new(Session.Record!, Session.Calc!, Session.Settings, Session.Today);
 
+    // The preview opens right under the buttons, scrolled into view (it used to open at the bottom of the tab, below
+    // the client's documents and the GoEngage upload, where nobody saw it).
     private async Task Preview()
     {
-        previewHtml = await Renderer.RenderAsync(Context(), Ordered, fileName);
+        previewing = true; message = null; isError = false;
+        try
+        {
+            previewHtml = await Renderer.RenderAsync(Context(), Ordered, fileName);
+            scrollToPreview = true;
+        }
+        catch (Exception ex) { previewHtml = null; isError = true; message = "Couldn't make the preview: " + ex.Message; }
+        finally { previewing = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToPreview) return;
+        scrollToPreview = false;
+        try { await JS.InvokeVoidAsync("fuelIntake.scrollToId", "print-preview"); }
+        catch (Exception) { /* no script (static preview) */ }
     }
 
     private async Task Save()

@@ -69,12 +69,13 @@
     {
         <div class="spacer"></div>
         <span class="user">@Session.User.DisplayName</span>
-        @if (Session.Screen is Screen.Check or Screen.Settings)
+        @if (Session.Screen is Screen.Check or Screen.Settings or Screen.BlankPaperwork)
         {
             <button class="secondary" @onclick="() => Session.Go(Screen.Clients)">Back to clients</button>
         }
         else
         {
+            <button class="link" @onclick="() => Session.Go(Screen.BlankPaperwork)">Blank paperwork</button>
             <button class="link" @onclick="() => Session.Go(Screen.Settings)">Staff, vendors &amp; settings</button>
             <button class="link" @onclick="() => Session.Go(Screen.Check)">Check this computer</button>
         }

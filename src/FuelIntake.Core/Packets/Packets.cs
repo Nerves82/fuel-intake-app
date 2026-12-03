@@ -82,6 +82,14 @@ public static class PacketCatalog
         return forms.Distinct().OrderBy(f => (int)f).ToList();
     }
 
+    /// <summary>
+    /// A file name to copy by hand, for blank paperwork: "F_Last_signed_intake_mm_dd_yy" (the codes as words, the date
+    /// as its format).
+    /// </summary>
+    public static string FileNameGuide(string pattern, string dateFormat = "MM_dd_yy") => pattern
+        .Replace("{Initial}", "F").Replace("{First}", "First").Replace("{Last}", "Last")
+        .Replace("{Date}", dateFormat.ToLowerInvariant());
+
     /// <summary>Fills {Initial} {Last} {First} {Date} and removes characters Windows doesn't allow in file names.</summary>
     public static string ExpandFileName(string pattern, string? first, string? last, DateOnly date, string dateFormat = "MM_dd_yy")
     {

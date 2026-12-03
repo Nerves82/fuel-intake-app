@@ -31,6 +31,11 @@
                 <td class="x">@IntakeCalculations.IncomeSourceText(d)</td><td class="x">@D(d.IncomeVerifiedDate)</td>
             </tr>
         }
+        @if (P.Blank)
+        {
+            @* rows to write in *@
+            @for (var i = 0; i < 8; i++) { <tr class="write">@foreach (var _ in Heads) { <td>&nbsp;</td> }</tr> }
+        }
     </table>
 
     <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 0.15in">
@@ -39,9 +44,9 @@
             <table class="kv">
                 <colgroup><col style="width:26%" /><col /></colgroup>
                 <tr><td class="k">Income sources</td><td class="x">@IncomeSources()</td></tr>
-                <tr><td class="k">Total gross monthly</td><td class="x">@MD(c.IncomeTotal) &nbsp; · &nbsp; HH size @c.HouseholdSize &nbsp; · &nbsp; FPL @FuelIntake.Core.Formatting.Percent.Format(c.FplPercent)</td></tr>
+                <tr><td class="k">Total gross monthly</td><td class="x">@if (!P.Blank) { @MD(c.IncomeTotal) <text> &nbsp; · &nbsp; HH size </text>@c.HouseholdSize <text> &nbsp; · &nbsp; FPL </text>@FuelIntake.Core.Formatting.Percent.Format(c.FplPercent) }</td></tr>
                 <tr><td class="k">SNAP (ACCESS)</td><td class="x">@c.AccessNonIncomeLine @(c.AccessNonIncomeLine.Length > 0 ? D(cl.Benefits.SnapVerifiedDate) : "")</td></tr>
-                <tr><td class="k">Crisis / SFA</td><td class="x">@a.CrisisType · SFA: @a.SeasonalFuelStatus @MD(fe.SeasonalFuelAmountGranted)</td></tr>
+                <tr><td class="k">Crisis / SFA</td><td class="x">@if (!P.Blank) { @a.CrisisType <text> · SFA: </text>@a.SeasonalFuelStatus <text> </text>@MD(fe.SeasonalFuelAmountGranted) }</td></tr>
             </table>
         </div>
         <div>

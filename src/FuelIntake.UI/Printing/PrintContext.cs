@@ -29,12 +29,7 @@ public sealed record PrintContext(IntakeRecord R, IntakeCalculations C, AgencySe
     public bool Blank { get; init; }
 
     /// <summary>An empty record for printing blank copies (no state filled in either).</summary>
-    public static IntakeRecord BlankRecord()
-    {
-        var r = new IntakeRecord();
-        r.Client.State = null;
-        return r;
-    }
+    public static IntakeRecord BlankRecord() => FuelIntake.Core.Packets.BlankPaperwork.Record();
 
     /// <summary>A worked-out value, or nothing on a blank copy.</summary>
     public string Calc(string? value) => Blank ? "" : value ?? "";

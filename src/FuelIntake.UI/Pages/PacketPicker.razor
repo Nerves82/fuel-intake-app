@@ -1,0 +1,53 @@
+@using FuelIntake.Core.Packets
+@* The ready-made packs and the forms in them: shared by the Print tab (a client's forms) and Blank paperwork. *@
+
+<div class="two-col">
+    <section class="card">
+        <h2>Pack</h2>
+        @for (var i = 0; i < PacketCatalog.Packs.Count; i++)
+        {
+            var index = i;
+            var pack = PacketCatalog.Packs[i];
+            <label class="radio block">
+                <input type="radio" name="@Group" checked="@(PackIndex == index)" @onchange="() => PackPicked.InvokeAsync(index)" />
+                <span>@pack.Name</span>
+            </label>
+        }
+        <label class="radio block">
+            <input type="radio" name="@Group" checked="@(PackIndex == -1)" @onchange="() => PackPicked.InvokeAsync(-1)" />
+            <span>Custom selection</span>
+        </label>
+        @if (PackNote is not null) { <p class="note small">@PackNote</p> }
+    </section>
+
+    <section class="card">
+        <h2>Forms in this PDF</h2>
+        @foreach (var f in PacketCatalog.AllForms)
+        {
+            var form = f;
+            <label class="check">
+                <input type="checkbox" checked="@Selected.Contains(form)" @onchange="e => FormToggled.InvokeAsync((form, e.Value is true))" />
+                <span>@PacketCatalog.Title(form)</span>
+                @if (PacketCatalog.IsStaffOnly(form)) { <span class="badge staff">staff only</span> }
+            </label>
+        }
+        @if (StaffOnlyWarning && Selected.Any(PacketCatalog.IsStaffOnly))
+        {
+            <p class="note warn">Contains SSNs and income — keep with the file, don't upload to GoEngage.</p>
+        }
+    </section>
+</div>
+
+@code {
+    /// <summary>The ready-made pack picked, or -1 for a custom selection.</summary>
+    [Parameter] public int PackIndex { get; set; }
+    [Parameter] public IReadOnlySet<FormId> Selected { get; set; } = new HashSet<FormId>();
+    [Parameter] public EventCallback<int> PackPicked { get; set; }
+    [Parameter] public EventCallback<(FormId Form, bool On)> FormToggled { get; set; }
+    /// <summary>Shown under the packs (how a pack's choice differs here).</summary>
+    [Parameter] public string? PackNote { get; set; }
+    /// <summary>Warn that staff-only forms hold SSNs and income (a client's forms; not blank ones).</summary>
+    [Parameter] public bool StaffOnlyWarning { get; set; } = true;
+    /// <summary>Radio group name, so two pickers never share one.</summary>
+    [Parameter] public string Group { get; set; } = "pack";
+}
