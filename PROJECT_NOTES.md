@@ -689,6 +689,18 @@ Small deliberate changes from the workbook:
 - Print tab **Preview** was "not working": it opened at the very bottom of the tab, below Client documents and the
   GoEngage upload. It now opens right under the buttons and scrolls into view (same on Blank paperwork).
 
+## ACCESS tab (2026-12-03)
+
+- Steve: ACCESS Verification input was spread across the app; centralize it. Tab **6 · ACCESS** (after Fuel &
+  Electric, before Review) has everything the ACCESS form (3104(e)) prints, in the form's order: per member SSN,
+  disabled, income and source, income verified date ("prints as" shown); SNAP and its verified date; Seasonal Fuel
+  status, amount and date granted; fuel type, service address, vendor and account, electric provider and account;
+  ACCESS notes and staff initials. Members past 4 are shown faded (the form has 4 rows).
+- Same answers as the other tabs (one value, two places), nothing moved: SSN/income stay on Household, SNAP on Client,
+  status on Application, the rest on Fuel & Electric. Those tabs point to the ACCESS tab.
+- Top of the tab: **Still blank on the form** (`AccessVerification.StillBlank`, Core: hints, not errors; only asks
+  for SNAP/Seasonal Fuel details when they apply) and **Preview the ACCESS form**.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

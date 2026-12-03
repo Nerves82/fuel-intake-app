@@ -1,0 +1,143 @@
+@using FuelIntake.Core.Forms
+@using FuelIntake.Core.Packets
+@using FuelIntake.UI.Printing
+@inject IntakeSession Session
+@inject PacketRenderer Renderer
+@inject IJSRuntime JS
+@{ var r = Session.Record!; var calc = Session.Calc!; var c = r.Client; var b = c.Benefits; var fe = r.FuelElectric; var a = r.Application;
+   var blank = AccessVerification.StillBlank(r, calc); var members = calc.Members.ToList(); }
+
+<h1>6 · ACCESS Verification</h1>
+<p class="lead">Everything the ACCESS Verification form (3104(e)) prints, in the form's order. These are the same answers as on the
+    Household, Client, Application and Fuel &amp; Electric tabs: change them here or there, it's one answer.</p>
+
+<div class="summary-strip">
+    @if (blank.Count == 0)
+    {
+        <span class="ok">Everything on the ACCESS form is filled in.</span>
+    }
+    else
+    {
+        <span><strong>Still blank on the form:</strong> @string.Join(" · ", blank)</span>
+    }
+    <button class="secondary small" disabled="@previewing" @onclick="Preview">@(previewing ? "Making preview…" : "Preview the ACCESS form")</button>
+</div>
+
+@foreach (var m in members)
+{
+    var member = m.Data;
+    var number = m.Number;
+    var onForm = number <= AccessVerification.MembersOnForm;
+    <section class="card member @(onForm ? "" : "off")">
+        <div class="row-between">
+            <h2>@(number == 1 ? "Head of household" : $"Member {number}"): @(m.FullName.Length > 0 ? m.FullName : "no name yet")</h2>
+            <span class="card-actions">
+                @if (!onForm) { <span class="note small">Not on the printed form (it has 4 rows)</span> }
+                <button class="link" @onclick="() => Session.Go(number == 1 ? Screen.Client : Screen.Household)">@(number == 1 ? "Name on tab 1" : "Name and details on tab 2")</button>
+            </span>
+        </div>
+        <CascadingValue Value="@(Scope?.Within($"Member {number}"))">
+        <div class="grid">
+            <SsnBox Label="SSN" @bind-Value="member.Ssn" />
+            <RadioGroup Label="Disabled" @bind-Value="member.Disabled" Options="ChoiceLists.YesNoLetter" />
+            <MoneyBox Label="Income per month" @bind-Value="member.IncomePerMonth" />
+            <SelectBox Label="Income source" @bind-Value="member.IncomeSource" Options="ChoiceLists.IncomeSource" />
+            @if (member.IncomeSource == "Other")
+            {
+                <TextBox Label="Other income source: what is it?" @bind-Value="member.IncomeSourceOther" Placeholder="e.g. help from family" />
+            }
+            <DateBox Label="Income verified in ACCESS" @bind-Value="member.IncomeVerifiedDate" />
+            <CalcValue Label="Prints as (income, quantity and source)" Value="@FuelIntake.Core.Model.IntakeCalculations.IncomeText(m)" Wide="true" />
+        </div>
+        </CascadingValue>
+    </section>
+}
+<div class="actions">
+    <button class="secondary" @onclick="() => Session.Go(Screen.Household)">Add or remove household members (tab 2)</button>
+</div>
+
+<Section Title="Non-income (SNAP)" Note="Fills the form's non-income line. Also on tab 1, Benefits received.">
+    <CheckBox Label="SNAP" @bind-Value="b.Snap" />
+    @if (b.Snap)
+    {
+        <MoneyBox Label="SNAP amount" @bind-Value="b.SnapAmount" />
+        <RadioGroup Label="SNAP amount per" @bind-Value="b.SnapPeriod" Options="ChoiceLists.SnapPeriod" />
+        <DateBox Label="SNAP verified in ACCESS (date)" @bind-Value="b.SnapVerifiedDate" />
+        <CalcValue Label="Prints as" Value="@calc.AccessNonIncomeLine" />
+    }
+</Section>
+
+<Section Title="Seasonal Fuel" Note="The status is also on tab 3; amount and date granted on tab 5.">
+    <RadioGroup Label="Seasonal Fuel status" @bind-Value="a.SeasonalFuelStatus" Options="ChoiceLists.SeasonalFuelStatus" />
+    <MoneyBox Label="Seasonal Fuel amount granted" @bind-Value="fe.SeasonalFuelAmountGranted" />
+    <DateBox Label="Seasonal Fuel date granted" @bind-Value="fe.SeasonalFuelDateGranted" />
+</Section>
+
+<Section Title="Fuel, service address &amp; accounts" Note="Also on tab 5 (vendor, provider, accounts) and tab 1 (service address).">
+    <SelectBox Label="Fuel type" @bind-Value="fe.FuelType" Options="ChoiceLists.FuelType" />
+    <CalcValue Label="Service address (prints as)" Value="@(string.Join(", ", new[] { calc.ServiceAddressLine1, calc.ServiceAddressLine2 }.Where(s => s.Length > 0)))"
+               Hint="The client's address unless a different service address is set on tab 1." Wide="true" />
+    <SelectBox Label="Fuel vendor" Value="@fe.Vendor" ValueChanged="SetVendor" Path="fuelElectric.vendor" Options="FuelVendorNames" AllowOther="true" Wide="true"
+               NotOnListNote="Not on the vendor list: contact details won't fill in." />
+    <CalcValue Label="Vendor contact (prints as)" Value="@(string.Join(", ", new[] { calc.VendorEmails, calc.VendorPhones }.Where(s => s.Length > 0)))" />
+    <TextBox Label="Vendor account #" @bind-Value="fe.VendorAccount" />
+    <SelectBox Label="Electric provider" @bind-Value="fe.ElectricProvider" Options="ElectricNames" AllowOther="true" Wide="true"
+               NotOnListNote="Not on the vendor list: contact details won't fill in." />
+    <TextBox Label="Electric account #" @bind-Value="fe.ElectricAccount" />
+</Section>
+
+<Section Title="Notes">
+    <TextBox Label="ACCESS notes" @bind-Value="fe.AccessNotes" Multiline="true" Wide="true" />
+    <CalcValue Label="Staff initials (from tab 1)" Value="@calc.StaffInitials" />
+</Section>
+
+@if (previewHtml is not null)
+{
+    <section class="card" id="access-preview">
+        <div class="row-between"><h2>Preview</h2><button class="link" @onclick="() => previewHtml = null">Close preview</button></div>
+        <iframe class="preview" srcdoc="@previewHtml" title="Preview of the ACCESS Verification form"></iframe>
+    </section>
+}
+@if (previewError is not null) { <p class="problem">@previewError</p> }
+
+<NextTab Next="Screen.Review" />
+
+@code {
+    [CascadingParameter] public FieldScope? Scope { get; set; }
+
+    private string? previewHtml, previewError;
+    private bool previewing, scrollToPreview;
+
+    /// <summary>Picking a vendor that sells only one fuel fills in the fuel type, if it's still blank (as on tab 5).</summary>
+    private void SetVendor(string? value)
+    {
+        var fe = Session.Record!.FuelElectric;
+        fe.Vendor = value;
+        if (string.IsNullOrWhiteSpace(fe.FuelType) && Session.Vendors.Find(value)?.SingleFuelType is { } fuel)
+            fe.FuelType = fuel;
+    }
+
+    private IReadOnlyList<string> FuelVendorNames => Session.Vendors.FuelVendors.Select(v => v.DisplayName).ToList();
+    private IReadOnlyList<string> ElectricNames => Session.Vendors.ElectricProviders.Select(v => v.DisplayName).ToList();
+
+    private async Task Preview()
+    {
+        previewing = true; previewError = null;
+        try
+        {
+            previewHtml = await Renderer.RenderAsync(new PrintContext(Session.Record!, Session.Calc!, Session.Settings, Session.Today),
+                [FormId.Access], "ACCESS Verification");
+            scrollToPreview = true;
+        }
+        catch (Exception ex) { previewHtml = null; previewError = "Couldn't make the preview: " + ex.Message; }
+        finally { previewing = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToPreview) return;
+        scrollToPreview = false;
+        try { await JS.InvokeVoidAsync("fuelIntake.scrollToId", "access-preview"); }
+        catch (Exception) { /* no script (static preview) */ }
+    }
+}

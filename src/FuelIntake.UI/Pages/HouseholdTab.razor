@@ -3,7 +3,8 @@
 
 <h1>2 · Household members</h1>
 <p class="lead">One card per person. Member 1 is the client; name and date of birth come from tab 1.
-    Members 1–10 fill Intake page 1, 1–4 fill ACCESS.</p>
+    Members 1–10 fill Intake page 1, 1–4 fill ACCESS (SSN, disabled and income are also on
+    <button class="link" @onclick="() => Session.Go(Screen.Access)">tab 6 · ACCESS</button>, with the rest of that form).</p>
 
 <div class="summary-strip">
     <span><strong>@calc.HouseholdSize</strong> in household</span>

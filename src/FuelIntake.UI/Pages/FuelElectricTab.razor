@@ -7,7 +7,7 @@
 <p class="lead">Fills the ACCESS vendor section, the NEKCA Fuel Order and the NEKCA Electric Pledge.
     @if (crisis is not null) { <span>Crisis type: <strong>@crisis</strong>.</span> }</p>
 
-<Section Title="Seasonal Fuel & accounts (ACCESS)">
+<Section Title="Seasonal Fuel & accounts (ACCESS)" Note="All the ACCESS form's answers are together on tab 6 · ACCESS.">
     <MoneyBox Label="Seasonal Fuel amount granted" @bind-Value="fe.SeasonalFuelAmountGranted" />
     <DateBox Label="Seasonal Fuel date granted" @bind-Value="fe.SeasonalFuelDateGranted" />
     <SelectBox Label="Fuel type" @bind-Value="fe.FuelType" Options="ChoiceLists.FuelType" />
@@ -101,7 +101,7 @@
     </Section>
 }
 
-<NextTab Next="Screen.Review" />
+<NextTab Next="Screen.Access" />
 
 @code {
     /// <summary>Picking a vendor that sells only one fuel fills in the fuel type, if it's still blank.</summary>
