@@ -27,7 +27,7 @@ public static class AccessVerification
             if (!m.IsPresent) missing.Add("name");
             if (string.IsNullOrWhiteSpace(d.Ssn)) missing.Add("SSN");
             if (string.IsNullOrWhiteSpace(d.Disabled)) missing.Add("disabled (Y/N)");
-            var hasIncome = d.IncomePerMonth is > 0 || !string.IsNullOrWhiteSpace(d.IncomeSource);
+            var hasIncome = IntakeCalculations.MemberIncomeTotal(d) is > 0 || IntakeCalculations.IncomeSources(d).Count > 0;
             if (hasIncome && d.IncomeVerifiedDate is null) missing.Add("income verified date");
             if (missing.Count > 0) blank.Add($"{who}: {string.Join(", ", missing)}");
         }

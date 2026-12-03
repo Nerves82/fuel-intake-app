@@ -32,7 +32,7 @@
             var d = m?.Data;
             <tr class="@(i == 0 ? "first" : "")">
                 <td data-scan="@Cell(i, "lastName")">@m?.LastName</td><td data-scan="@Cell(i, "firstName")">@m?.FirstName</td><td data-scan="@Cell(i, "dateOfBirth")">@D(m?.DateOfBirth)</td><td data-scan="@Cell(i, "gender")">@d?.Gender</td><td data-scan="@Cell(i, "disabled")">@d?.Disabled</td>
-                <td data-scan="@Cell(i, "education")">@d?.Education</td><td data-scan="@Cell(i, "race")">@d?.Race</td><td data-scan="@Cell(i, "hispanic")">@d?.Hispanic</td><td data-scan="@Cell(i, "healthInsurance")">@d?.HealthInsurance</td><td data-scan="@Cell(i, "incomePerMonth")">@M(d?.IncomePerMonth)</td>
+                <td data-scan="@Cell(i, "education")">@d?.Education</td><td data-scan="@Cell(i, "race")">@d?.Race</td><td data-scan="@Cell(i, "hispanic")">@d?.Hispanic</td><td data-scan="@Cell(i, "healthInsurance")">@d?.HealthInsurance</td><td data-scan="@Cell(i, "incomePerMonth")">@M(d is null ? null : IntakeCalculations.MemberIncomeTotal(d))</td>
                 <td data-scan="@Cell(i, "incomeSource")">@(d is null ? "" : IntakeCalculations.IncomeSourceText(d))</td><td data-scan="@Cell(i, "militaryStatus")">@d?.MilitaryStatus</td><td data-scan="@Cell(i, "ssn")">@Ssn(d?.Ssn)</td>
             </tr>
         }

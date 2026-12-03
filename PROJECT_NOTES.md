@@ -707,6 +707,17 @@ Small deliberate changes from the workbook:
   `Internet` ("WiFi/Internet", new key); the worksheet still prints one **Phone/WIFI** line with their sum
   (`IncomeExpenseCatalog.Printed`). Totals count both. Older files keep their combined amount under `Phone`.
 
+## More than one income per member (2026-12-03)
+
+- Steve: a person can have more than one income and source, added together as a total. The first income stays in
+  `incomePerMonth` / `incomeSource` / `incomeSourceOther` (older files, scanning, the paper import and compliance rules
+  unchanged); more go in `household[n].moreIncomes` (amount, source, sourceOther). **+ Add another income** on the
+  Household and ACCESS tabs (`MemberIncomeFields`), with the member's total.
+- Totals everywhere: Intake page 1 and GoEngage Data print the member's total and all sources ("Employment, Social
+  Security Retirement (SSA)"); the household income column total adds everyone's incomes; ACCESS prints the total and
+  each part; the 201SF looks at every source (self-employment, unearned income names). Extra incomes are validated
+  like the first (no negatives, "Other" needs saying what it is).
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

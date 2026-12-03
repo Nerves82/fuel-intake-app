@@ -27,7 +27,7 @@ public static partial class FieldCatalog
     private static readonly HashSet<string> Skip =
     [
         "formatVersion", "isTestData", "createdBy", "createdAt", "activity", "notes", "staff.staffSnapshot",
-        "application.complianceStandard",
+        "application.complianceStandard", "household[*].moreIncomes",
     ];
 
     private static readonly Dictionary<string, string> Words = new(StringComparer.OrdinalIgnoreCase)

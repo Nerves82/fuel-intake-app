@@ -27,7 +27,7 @@
             <tr>
                 <td class="x">@m.LastName</td><td class="x">@m.FirstName</td><td class="x">@D(m.DateOfBirth)</td><td class="x">@c.AgeOf(m)</td><td class="x">@d.Gender</td>
                 <td class="x">@d.Race</td><td class="x">@d.Hispanic</td><td class="x">@d.Disabled</td><td class="x">@d.Education</td><td class="x">@d.HealthInsurance</td>
-                <td class="x">@d.MilitaryStatus</td><td class="x">@d.Occupation</td><td class="x">@Ssn(d.Ssn)</td><td class="x">@MD(d.IncomePerMonth)</td>
+                <td class="x">@d.MilitaryStatus</td><td class="x">@d.Occupation</td><td class="x">@Ssn(d.Ssn)</td><td class="x">@MD(IntakeCalculations.MemberIncomeTotal(d))</td>
                 <td class="x">@IntakeCalculations.IncomeSourceText(d)</td><td class="x">@D(d.IncomeVerifiedDate)</td>
             </tr>
         }

@@ -484,3 +484,5 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .todo-banner.overdue { background: #451c1c; color: #f6b3b3; border-color: #e05555; }
 :root[data-theme="dark"] .badge.todo { background: #3d3217; color: #f2d78a; }
 :root[data-theme="dark"] .badge.todo.overdue { background: #e05555; color: #fff; }
+/* a member's extra incomes: the Remove / Add links line up with the boxes beside them */
+.field.income-remove, .field.income-add { justify-content: flex-start; padding-top: 1.55rem; align-items: flex-start; }

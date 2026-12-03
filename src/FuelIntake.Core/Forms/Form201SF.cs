@@ -174,14 +174,14 @@ public static class Form201SF
         Job(Jobs[1], x.Job2);
         // 14. self-employment: the answer, else Yes when someone's income source is self-employment (No is never assumed)
         YesNo("Page3[0].RadioButtonList[0]", T(x.SelfEmployment) is { Length: > 0 } se ? se
-            : members.Any(m => T(m.Data.IncomeSource) == "Self-employment") ? "Yes" : "");
+            : members.Any(m => IntakeCalculations.IncomeSources(m.Data).Contains("Self-employment")) ? "Yes" : "");
         // 15. unearned income: the worksheet's monthly amounts, with the names of members who have that source,
         //     plus interest, adoption subsidy and rental income from the VT Eligibility Review tab
         var anyUnearned = false;
         foreach (var line in Unearned)
         {
             var amount = line.Keys.Sum(k => r.IncomeExpenses.Income.TryGetValue(k, out var v) ? v ?? 0m : 0m);
-            var names = members.Where(m => line.Sources.Contains(T(m.Data.IncomeSource))).Select(m => m.FullName).Where(n => n.Length > 0).ToList();
+            var names = members.Where(m => IntakeCalculations.IncomeSources(m.Data).Any(line.Sources.Contains)).Select(m => m.FullName).Where(n => n.Length > 0).ToList();
             if (amount <= 0 && names.Count == 0) continue;
             anyUnearned = true;
             var who = string.Join(", ", names);

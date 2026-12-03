@@ -40,12 +40,7 @@
         <div class="grid">
             <SsnBox Label="SSN" @bind-Value="member.Ssn" />
             <RadioGroup Label="Disabled" @bind-Value="member.Disabled" Options="ChoiceLists.YesNoLetter" />
-            <MoneyBox Label="Income per month" @bind-Value="member.IncomePerMonth" />
-            <SelectBox Label="Income source" @bind-Value="member.IncomeSource" Options="ChoiceLists.IncomeSource" />
-            @if (member.IncomeSource == "Other")
-            {
-                <TextBox Label="Other income source: what is it?" @bind-Value="member.IncomeSourceOther" Placeholder="e.g. help from family" />
-            }
+            <MemberIncomeFields Member="member" />
             <DateBox Label="Income verified in ACCESS" @bind-Value="member.IncomeVerifiedDate" />
             <CalcValue Label="Prints as (income, quantity and source)" Value="@FuelIntake.Core.Model.IntakeCalculations.IncomeText(m)" Wide="true" />
         </div>

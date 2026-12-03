@@ -55,6 +55,9 @@ public static class IntakeValidator
                 Add(IssueSeverity.Error, "Household", $"{who}: Date of birth", $"{who}: date of birth is in the future.", at + ".dateOfBirth");
             if (m.Data.IncomePerMonth < 0)
                 Add(IssueSeverity.Error, "Household", $"{who}: Income", $"{who}: income can't be negative.", at + ".incomePerMonth");
+            for (var k = 0; k < m.Data.MoreIncomes.Count; k++)
+                if (m.Data.MoreIncomes[k].Amount < 0)
+                    Add(IssueSeverity.Error, "Household", $"{who}: Income {k + 2}", $"{who}: income {k + 2} can't be negative.", $"{at}.moreIncomes[{k}].amount");
             if (calc.AgeOf(m) is >= 14 && string.IsNullOrWhiteSpace(m.Data.Occupation) && m.IsPresent)
                 Add(IssueSeverity.Info, "Household", $"{who}: Occupation", $"{who} is 14 or older: pick an occupation.", at + ".occupation");
         }
@@ -73,8 +76,14 @@ public static class IntakeValidator
         if (r.IncomeExpenses.Income.GetValueOrDefault("Other") is > 0 && string.IsNullOrWhiteSpace(r.IncomeExpenses.IncomeOtherDescription))
             Add(IssueSeverity.Warning, "Income & Expenses", "Other income", "Say what the \"Other\" income is.", "incomeExpenses.incomeOtherDescription");
         for (var n = 0; n < r.Household.Count; n++)
+        {
             if (r.Household[n].IncomeSource?.Trim() == "Other" && string.IsNullOrWhiteSpace(r.Household[n].IncomeSourceOther))
                 Add(IssueSeverity.Warning, "Household", $"Member {n + 1} income source", "Income source is \"Other\": say what it is.", $"household[{n}].incomeSourceOther");
+            var more = r.Household[n].MoreIncomes;
+            for (var k = 0; k < more.Count; k++)
+                if (more[k].Source?.Trim() == "Other" && string.IsNullOrWhiteSpace(more[k].SourceOther))
+                    Add(IssueSeverity.Warning, "Household", $"Member {n + 1} income {k + 2} source", "Income source is \"Other\": say what it is.", $"household[{n}].moreIncomes[{k}].sourceOther");
+        }
 
         // Application & orders
         if (string.IsNullOrWhiteSpace(r.Application.CrisisType))
@@ -146,5 +155,6 @@ public static class IntakeValidator
 
     private static bool HasData(HouseholdMember m) =>
         m.DateOfBirth is not null || m.IncomePerMonth is not null || !string.IsNullOrWhiteSpace(m.Ssn)
-        || !string.IsNullOrWhiteSpace(m.Occupation) || !string.IsNullOrWhiteSpace(m.IncomeSource);
+        || !string.IsNullOrWhiteSpace(m.Occupation) || !string.IsNullOrWhiteSpace(m.IncomeSource)
+        || IntakeCalculations.Incomes(m).Count > 0;
 }

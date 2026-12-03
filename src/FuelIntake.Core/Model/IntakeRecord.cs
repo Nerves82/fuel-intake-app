@@ -183,16 +183,31 @@ public sealed class HouseholdMember
     /// <summary>Relationship to the client (the 201SF's household table; the client is "SELF").</summary>
     public string? Relationship { get; set; }
     public string? HealthInsurance { get; set; }
+    /// <summary>The member's first income (a member can have more: <see cref="MoreIncomes"/>).</summary>
     public decimal? IncomePerMonth { get; set; }
     public string? IncomeSource { get; set; }
     /// <summary>What the income is, when the income source is "Other".</summary>
     public string? IncomeSourceOther { get; set; }
+    /// <summary>
+    /// Incomes after the first, each with its own source (a job and Social Security, say). The member's income is all
+    /// of them added up (<see cref="IntakeCalculations.MemberIncomeTotal"/>).
+    /// </summary>
+    public List<MemberIncome> MoreIncomes { get; set; } = [];
     public string? MilitaryStatus { get; set; }
     /// <summary>Stored as text so leading zeros survive.</summary>
     public string? Ssn { get; set; }
     /// <summary>GoEngage occupation (members 14+); "N/A" for younger members.</summary>
     public string? Occupation { get; set; }
     public DateOnly? IncomeVerifiedDate { get; set; }
+}
+
+/// <summary>One more income of a household member: a monthly amount and its source.</summary>
+public sealed class MemberIncome
+{
+    public decimal? Amount { get; set; }
+    public string? Source { get; set; }
+    /// <summary>What the income is, when the source is "Other".</summary>
+    public string? SourceOther { get; set; }
 }
 
 /// <summary>Tab 3: NEKCA Fuel Assistance Application.</summary>
