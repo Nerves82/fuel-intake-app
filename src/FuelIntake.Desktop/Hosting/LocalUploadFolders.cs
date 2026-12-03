@@ -18,7 +18,9 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
 
     private string PathOf(string folderName)
     {
-        if (!GoEngageUploads.IsUploadFolder(folderName) || folderName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        // a client's "Fuel Intake Files\<client>\GoEngage upload", or an older "GoEngage Uploads for …" folder
+        if (!GoEngageUploads.IsUploadFolder(folderName)
+            || folderName.Split('\\', '/').Any(part => part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
             throw new ArgumentException("Not an upload folder name.", nameof(folderName));
         return Path.Combine(Root, folderName);
     }
@@ -90,7 +92,13 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
     {
         var removed = 0;
         if (!Directory.Exists(Root)) return Task.FromResult(0);
-        foreach (var dir in Directory.GetDirectories(Root, GoEngageUploads.FolderPrefix + "*"))
+        // older "GoEngage Uploads for …" folders, and the upload subfolders in clients' files folders
+        var clients = Path.Combine(Root, FuelIntake.Core.Documents.ClientFilesFolder.RootName);
+        var uploads = Directory.GetDirectories(Root, GoEngageUploads.FolderPrefix + "*").Concat(
+            Directory.Exists(clients)
+                ? Directory.GetDirectories(clients).Select(c => Path.Combine(c, FuelIntake.Core.Documents.ClientFilesFolder.UploadSubfolder)).Where(Directory.Exists)
+                : []);
+        foreach (var dir in uploads)
         {
             try
             {
@@ -99,7 +107,7 @@ public sealed class LocalUploadFolders(string? root = null) : IUploadFolders
                 var made = DateOnly.TryParseExact(File.ReadAllText(marker).Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
                     ? d : DateOnly.FromDateTime(File.GetLastWriteTime(marker));
                 if (made >= today) continue;
-                DeleteAsync(Path.GetFileName(dir), ct).GetAwaiter().GetResult();
+                DeleteAsync(Path.GetRelativePath(Root, dir), ct).GetAwaiter().GetResult();
                 removed++;
             }
             catch (Exception ex) { StartupLog.Write("Couldn't remove an old GoEngage upload folder.", ex); }

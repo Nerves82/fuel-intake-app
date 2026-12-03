@@ -19,9 +19,15 @@ public static class GoEngageUploads
         return FolderPrefix + (clean.Length == 0 ? "this client" : clean);
     }
 
-    /// <summary>Whether a folder name is one of the app's upload folders (the only folders it will ever delete there).</summary>
+    /// <summary>
+    /// Whether a folder name (relative to Documents) is one of the app's upload folders, the only folders it will ever
+    /// empty or delete there: a client's "Fuel Intake Files\&lt;client&gt;\GoEngage upload", or an older
+    /// "GoEngage Uploads for …" folder.
+    /// </summary>
     public static bool IsUploadFolder(string folderName) =>
-        folderName.StartsWith(FolderPrefix, StringComparison.OrdinalIgnoreCase) && folderName.Length > FolderPrefix.Length;
+        Documents.ClientFilesFolder.IsUploadFolder(folderName)
+        || (folderName.StartsWith(FolderPrefix, StringComparison.OrdinalIgnoreCase) && folderName.Length > FolderPrefix.Length
+            && folderName.IndexOfAny(['\\', '/']) < 0);
 
     /// <summary>
     /// A PDF that holds SSNs and income and must never be uploaded: the Cover Sheet + GoEngage Data packet, "All forms",

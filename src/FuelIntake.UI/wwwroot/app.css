@@ -486,4 +486,9 @@ ul.issues .rule-help { margin-left: 6px; }
 :root[data-theme="dark"] .badge.todo.overdue { background: #e05555; color: #fff; }
 /* a member's extra incomes: the Remove / Add links line up with the boxes beside them */
 .field.income-remove, .field.income-add { justify-content: flex-start; padding-top: 1.55rem; align-items: flex-start; }
+/* Print tab: PDFs found in the client files folder that aren't the client's files yet */
+.new-files { border: 1px solid var(--accent, #2e7d32); border-left-width: 4px; border-radius: 6px; padding: .5rem .75rem; margin: .5rem 0 .75rem; }
+.new-files ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+.new-files li { margin: .2rem 0; }
+.new-files li button { margin-left: .5rem; }
 .screen-error h2 { color: var(--danger, #a4262c); }
