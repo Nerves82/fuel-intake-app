@@ -726,6 +726,18 @@ Small deliberate changes from the workbook:
 - Same privacy exception as the upload folders (Documents, Steve's call). If Documents is redirected to OneDrive the
   copies sync there too.
 
+## Single-form PDFs named after the form; screen errors no longer close the app (2026-12-03)
+
+- Steve: if only one form is selected, name the PDF after it. `PacketCatalog.CustomPattern` gives
+  `{Initial}_{Last}_<form>_{Date}` for one form (`FileSlug`: fuel_order, access_verification, income_expense…;
+  staff-only ones keep cover_sheet / goengage_data so the GoEngage upload keeps them back). The name follows the
+  selection while it's one the tab made (`AutoNamePatterns`); a typed name is kept. Blank paperwork the same
+  (`blank_fuel_order`).
+- Steve: the app crashed saving a Fuel-Order-only PDF with a custom name. Cause not found from the code (the save is
+  wrapped); any error inside a screen used to shut the desktop app down. Now `ScreenErrorBoundary` shows the error in
+  place with "Try again" and writes it to the app log (`IAppLog`, desktop: the daily log in
+  %LOCALAPPDATA%\FuelIntake\logs). The "Open <file>" links after saving were unguarded; now they show a message.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

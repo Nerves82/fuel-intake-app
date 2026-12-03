@@ -19,27 +19,27 @@ else if (!ready)
 else if (Session.Screen == Screen.Check)
 {
     <AppHeader />
-    <CheckPage />
+    <ScreenErrorBoundary ResetKey="Session.Screen"><CheckPage /></ScreenErrorBoundary>
 }
 else if (Session.Screen == Screen.Settings)
 {
     <AppHeader />
-    <SettingsPage />
+    <ScreenErrorBoundary ResetKey="Session.Screen"><SettingsPage /></ScreenErrorBoundary>
 }
 else if (Session.Screen == Screen.BlankPaperwork)
 {
     <AppHeader />
-    <BlankPaperworkPage />
+    <ScreenErrorBoundary ResetKey="Session.Screen"><BlankPaperworkPage /></ScreenErrorBoundary>
 }
 else if (Session.Screen == Screen.Verify && Session.PendingImportId is not null)
 {
     <AppHeader />
-    <VerifyPage @key="Session.PendingImportId" />
+    <ScreenErrorBoundary ResetKey="Session.PendingImportId"><VerifyPage @key="Session.PendingImportId" /></ScreenErrorBoundary>
 }
 else if (Session.Record is null)
 {
     <AppHeader />
-    <ClientsPage />
+    <ScreenErrorBoundary ResetKey="Session.Screen"><ClientsPage /></ScreenErrorBoundary>
 }
 else
 {
@@ -59,6 +59,7 @@ else
     <main class="page @(Session.NotesOpen ? "with-notes" : "") @(Session.RulesOpen ? "with-rules" : "")">
         @if (Session.Screen is not (Screen.Clients or Screen.Settings or Screen.Check or Screen.Verify)) { <TodoBanner /> }
         <CascadingValue Value="@(new FieldScope(Session.Screen))">
+        <ScreenErrorBoundary ResetKey="@((Session.Screen, Session.Record))">
         @switch (Session.Screen)
         {
             case Screen.Client: <ClientTab /> break;
@@ -72,6 +73,7 @@ else
             case Screen.Review: <ReviewTab /> break;
             case Screen.Print: <PrintTab /> break;
         }
+        </ScreenErrorBoundary>
         </CascadingValue>
     </main>
 }

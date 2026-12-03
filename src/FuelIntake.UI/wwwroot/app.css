@@ -489,3 +489,4 @@ ul.issues .rule-help { margin-left: 6px; }
 .new-files ul { margin: .35rem 0 0; padding-left: 1.1rem; }
 .new-files li { margin: .2rem 0; }
 .new-files li button { margin-left: .5rem; }
+.screen-error h2 { color: var(--danger, #a4262c); }

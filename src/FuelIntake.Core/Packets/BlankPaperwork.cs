@@ -24,13 +24,24 @@ public static class BlankPaperwork
         return r;
     }
 
+    /// <summary>Whether a name is one the page made (so changing the choice may rename it).</summary>
+    public static bool IsAutoName(string name, IEnumerable<StaffMember> staff)
+    {
+        var who = staff.Select(s => (StaffMember?)s).Prepend(null).ToList();
+        var packs = PacketCatalog.Packs.Select(p => (PacketDefinition?)p).Prepend(null).ToList();
+        return name.Length == 0
+            || who.Any(s => packs.Any(p => name == FileName(p, s))
+                         || PacketCatalog.AllForms.Any(f => name == FileName(null, s, [f])));
+    }
+
     /// <summary>
-    /// "blank_fuel_assistance" for the Application Forms Pack (the pack's own file name without the client and date),
+    /// "blank_fuel_order" for a single form, "blank_fuel_assistance" for the Application Forms Pack (the pack's own file name without the client and date),
     /// "blank_forms" for a custom selection; "_PE" added for a staff member's copy (their initials, or their name).
     /// </summary>
-    public static string FileName(PacketDefinition? pack, StaffMember? staff = null)
+    public static string FileName(PacketDefinition? pack, StaffMember? staff = null, IEnumerable<FormId>? forms = null)
     {
-        var what = (pack?.FileNamePattern ?? PacketCatalog.CustomFileNamePattern)
+        var custom = forms?.Distinct().ToList() is { Count: 1 } one ? PacketCatalog.SingleFormPattern(one[0]) : PacketCatalog.CustomFileNamePattern;
+        var what = (pack?.FileNamePattern ?? custom)
             .Replace("{Initial}", "").Replace("{First}", "").Replace("{Last}", "").Replace("{Date}", "")
             .Trim('_', ' ', '-');
         while (what.Contains("__", StringComparison.Ordinal)) what = what.Replace("__", "_", StringComparison.Ordinal);
