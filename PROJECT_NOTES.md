@@ -701,6 +701,12 @@ Small deliberate changes from the workbook:
 - Top of the tab: **Still blank on the form** (`AccessVerification.StillBlank`, Core: hints, not errors; only asks
   for SNAP/Seasonal Fuel details when they apply) and **Preview the ACCESS form**.
 
+## Phone and WiFi entered separately (2026-12-03)
+
+- Steve: on Income & Expenses, separate phone and WiFi; add them together for the form. Entry lines `Phone` and
+  `Internet` ("WiFi/Internet", new key); the worksheet still prints one **Phone/WIFI** line with their sum
+  (`IncomeExpenseCatalog.Printed`). Totals count both. Older files keep their combined amount under `Phone`.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

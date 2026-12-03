@@ -64,7 +64,7 @@ public static partial class FieldCatalog
             }
             else if (key == "incomeExpenses.expenses")
             {
-                foreach (var l in IncomeExpenseCatalog.ExpenseLines)
+                foreach (var l in IncomeExpenseCatalog.ExpenseEntryLines)
                 {
                     list.Add(new($"{key}.{l.Key}.paidLast30Days", $"{l.Label}: paid in last 30 days", "Expenses", tab, false));
                     list.Add(new($"{key}.{l.Key}.bill", $"{l.Label}: bill", "Expenses", tab, false));
