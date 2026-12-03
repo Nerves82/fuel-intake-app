@@ -49,9 +49,45 @@ public static class PacketCatalog
     /// <summary>A custom selection with a staff-only form in it, named so it's never copied for upload to GoEngage.</summary>
     public const string CustomStaffOnlyFileNamePattern = "{Initial}_{Last}_staff_only_forms_{Date}";
 
-    /// <summary>The file name pattern for a custom selection of these forms.</summary>
-    public static string CustomPattern(IEnumerable<FormId> forms) =>
-        forms.Any(IsStaffOnly) ? CustomStaffOnlyFileNamePattern : CustomFileNamePattern;
+    /// <summary>
+    /// The file name pattern for a custom selection of these forms: one form is named after it
+    /// ("{Initial}_{Last}_fuel_order_{Date}"), several are "forms" (or "staff_only_forms" with a staff-only one).
+    /// </summary>
+    public static string CustomPattern(IEnumerable<FormId> forms)
+    {
+        var list = forms.Distinct().ToList();
+        if (list.Count == 1) return SingleFormPattern(list[0]);
+        return list.Any(IsStaffOnly) ? CustomStaffOnlyFileNamePattern : CustomFileNamePattern;
+    }
+
+    /// <summary>
+    /// A form's name in file names. Staff-only ones keep "cover_sheet" / "goengage_data", which the GoEngage upload
+    /// always keeps back; the others hold the words the upload packs look for ("fuel_order", "access", "income"…).
+    /// </summary>
+    public static string FileSlug(FormId f) => f switch
+    {
+        FormId.CoverSheet => "cover_sheet",
+        FormId.GoEngageData => "goengage_data",
+        FormId.IntakePage1 => "intake_page_1",
+        FormId.IntakePage2 => "intake_page_2",
+        FormId.Application => "application",
+        FormId.Access => "access_verification",
+        FormId.IncomeExpense => "income_expense",
+        FormId.FuelOrder => "fuel_order",
+        FormId.ElectricPledge => "electric_pledge",
+        FormId.ExpeditedSeasonalFuel => "expedited_sf_request",
+        FormId.EligibilityReview201SF => "201SF",
+        _ => f.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>The file name pattern for a PDF of just this form.</summary>
+    public static string SingleFormPattern(FormId f) => $"{{Initial}}_{{Last}}_{FileSlug(f)}_{{Date}}";
+
+    /// <summary>Every name the Print tab makes by itself (packs, custom selections, single forms): while the file name
+    /// is still one of these, changing the selection renames it; a name staff typed is left alone.</summary>
+    public static IEnumerable<string> AutoNamePatterns =>
+        Packs.Select(p => p.FileNamePattern).Append(CustomFileNamePattern).Append(CustomStaffOnlyFileNamePattern)
+             .Concat(AllForms.Select(SingleFormPattern));
 
     /// <summary>Name shown in the form picker.</summary>
     public static string Title(FormId f) => f switch
