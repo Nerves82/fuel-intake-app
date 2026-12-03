@@ -71,13 +71,13 @@
             <button class="secondary" disabled="@(busy || previewing || !CanPrint)" @onclick="Preview">@(previewing ? "Making preview…" : "Preview")</button>
             @if (savedFolder is not null)
             {
-                <button class="secondary" @onclick="() => Output.OpenAsync(savedFolder)">Open the @BlankPaperwork.FolderName folder</button>
+                <button class="secondary" @onclick="() => Open(savedFolder)">Open the @BlankPaperwork.FolderName folder</button>
             }
         </div>
         @if (message is not null) { <p class="@(isError ? "problem" : "ok")">@message</p> }
         @if (savedAt is not null)
         {
-            <p><button class="link" @onclick="() => Output.OpenAsync(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
+            <p><button class="link" @onclick="() => Open(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
         }
     </section>
 
@@ -137,11 +137,15 @@
     }
 
     /// <summary>True while the file name is still one the page made (so changing the choice renames it).</summary>
-    private bool IsAutoNamed => fileName.Length == 0
-        || PacketCatalog.Packs.Prepend(null).Any(p => Session.Staff.Members.Select(m => (StaffMember?)m).Prepend(null)
-            .Any(s => fileName == BlankPaperwork.FileName(p, s)));
+    private bool IsAutoNamed => BlankPaperwork.IsAutoName(fileName, Session.Staff.Members);
 
-    private void Rename() => fileName = BlankPaperwork.FileName(Pack, Staff);
+    private void Rename() => fileName = BlankPaperwork.FileName(Pack, Staff, selected);
+
+    private async Task Open(string? location)
+    {
+        try { if (location is not null) await Output.OpenAsync(location); }
+        catch (Exception ex) { isError = true; message = "Couldn't open it: " + ex.Message; }
+    }
 
     private void Clear() { message = null; savedAt = null; }
 
