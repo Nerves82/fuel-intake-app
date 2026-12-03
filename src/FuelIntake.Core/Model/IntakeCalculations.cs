@@ -91,21 +91,49 @@ public sealed class IntakeCalculations(IntakeRecord record, CalculationContext c
         return age < 0 ? null : age;
     }
 
-    /// <summary>ACCESS "Income (quantity and source)": "$1,250.00/mo - Social Security Retirement (SSA)".</summary>
-    /// <summary>"Other: help from family" when the source is Other and described, otherwise the source.</summary>
-    public static string IncomeSourceText(HouseholdMember m) =>
-        m.IncomeSource?.Trim() == "Other" && !Blank(m.IncomeSourceOther) ? $"Other: {T(m.IncomeSourceOther)}" : T(m.IncomeSource);
+    /// <summary>A member's incomes that have an amount or a source: the first, then <see cref="HouseholdMember.MoreIncomes"/>.</summary>
+    public static IReadOnlyList<MemberIncome> Incomes(HouseholdMember m) =>
+        new[] { new MemberIncome { Amount = m.IncomePerMonth, Source = m.IncomeSource, SourceOther = m.IncomeSourceOther } }
+            .Concat(m.MoreIncomes ?? [])
+            .Where(i => i.Amount is not null || !Blank(i.Source))
+            .ToList();
 
+    /// <summary>A member's monthly income, all sources added up; null when no amount is entered.</summary>
+    public static decimal? MemberIncomeTotal(HouseholdMember m) =>
+        Incomes(m).Select(i => i.Amount).OfType<decimal>().ToList() is { Count: > 0 } amounts ? amounts.Sum() : null;
+
+    /// <summary>A member's income sources ("Employment", "Social Security Retirement (SSA)"…), each once.</summary>
+    public static IReadOnlyList<string> IncomeSources(HouseholdMember m) =>
+        Incomes(m).Select(i => T(i.Source)).Where(s => s.Length > 0).Distinct().ToList();
+
+    /// <summary>"Other: help from family" when the source is Other and described, otherwise the source.</summary>
+    public static string SourceText(MemberIncome i) =>
+        i.Source?.Trim() == "Other" && !Blank(i.SourceOther) ? $"Other: {T(i.SourceOther)}" : T(i.Source);
+
+    /// <summary>A member's sources for the household tables: "Employment", or "Employment, Other: help from family".</summary>
+    public static string IncomeSourceText(HouseholdMember m) =>
+        string.Join(", ", Incomes(m).Select(SourceText).Where(s => s.Length > 0).Distinct());
+
+    /// <summary>
+    /// ACCESS "Income (quantity and source)": "$1,250.00/mo - Social Security Retirement (SSA)"; with more than one
+    /// income, the total and each part: "$1,300.00/mo - Employment $900.00; Social Security Retirement (SSA) $400.00".
+    /// </summary>
     public static string IncomeText(MemberView m)
     {
-        var parts = new List<string>();
-        if (m.Data.IncomePerMonth is { } inc) parts.Add(Money.Format(inc) + "/mo");
-        if (!Blank(m.Data.IncomeSource)) parts.Add(IncomeSourceText(m.Data));
-        return string.Join(" - ", parts);
+        var incomes = Incomes(m.Data);
+        if (incomes.Count <= 1)
+        {
+            var parts = new List<string>();
+            if (MemberIncomeTotal(m.Data) is { } inc) parts.Add(Money.Format(inc) + "/mo");
+            if (IncomeSourceText(m.Data) is { Length: > 0 } src) parts.Add(src);
+            return string.Join(" - ", parts);
+        }
+        var each = string.Join("; ", incomes.Select(i => $"{(SourceText(i) is { Length: > 0 } s ? s : "Income")}{(i.Amount is { } a ? " " + Money.Format(a) : "")}"));
+        return MemberIncomeTotal(m.Data) is { } total ? $"{Money.Format(total)}/mo - {each}" : each;
     }
 
-    /// <summary>Sum of the household "Income per month" column.</summary>
-    public decimal HouseholdIncomeColumnTotal => Members.Sum(m => m.Data.IncomePerMonth ?? 0m);
+    /// <summary>Sum of the household "Income per month" column (each member's incomes added up).</summary>
+    public decimal HouseholdIncomeColumnTotal => Members.Sum(m => MemberIncomeTotal(m.Data) ?? 0m);
 
     /// <summary>Intake page 2 occupation rows: the first four members whose occupation isn't blank or N/A.</summary>
     public IReadOnlyList<OccupationRow> OccupationRows =>

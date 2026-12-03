@@ -1,0 +1,50 @@
+@* A household member's incomes (Household and ACCESS tabs): the first income, any more ("+ Add another income"),
+   and their total. Goes inside a member card's field grid. *@
+@inject IntakeSession Session
+
+@{ var more = Member.MoreIncomes; var many = more.Count > 0; }
+<MoneyBox Label="@(many ? "Income 1 per month" : "Income per month")" @bind-Value="Member.IncomePerMonth" />
+<SelectBox Label="@(many ? "Income 1 source" : "Income source")" @bind-Value="Member.IncomeSource" Options="ChoiceLists.IncomeSource" />
+@if (Member.IncomeSource == "Other")
+{
+    <TextBox Label="@(many ? "Income 1: what is it?" : "Other income source: what is it?")" @bind-Value="Member.IncomeSourceOther" Placeholder="e.g. help from family" />
+}
+@for (var k = 0; k < more.Count; k++)
+{
+    var index = k;
+    var income = more[k];
+    var n = k + 2;
+    <MoneyBox Label="@($"Income {n} per month")" @bind-Value="income.Amount" />
+    <SelectBox Label="@($"Income {n} source")" @bind-Value="income.Source" Options="ChoiceLists.IncomeSource" />
+    @if (income.Source == "Other")
+    {
+        <TextBox Label="@($"Income {n}: what is it?")" @bind-Value="income.SourceOther" Placeholder="e.g. help from family" />
+    }
+    <div class="field income-remove"><button class="link" @onclick="() => Remove(index)">Remove income @n</button></div>
+}
+<div class="field income-add">
+    <button class="link" @onclick="Add">+ Add another income</button>
+    @if (many) { <div class="hint">A job and Social Security, say: each with its own source.</div> }
+</div>
+@if (many)
+{
+    <CalcValue Label="Total income per month" Value="@Money.Format(IntakeCalculations.MemberIncomeTotal(Member) ?? 0m)" Strong="true"
+               Hint="All this member's incomes added up: what prints on the forms." />
+}
+
+@code {
+    [Parameter, EditorRequired] public HouseholdMember Member { get; set; } = default!;
+
+    private void Add()
+    {
+        Member.MoreIncomes.Add(new MemberIncome());
+        Session.Changed();
+    }
+
+    private void Remove(int index)
+    {
+        if (index < 0 || index >= Member.MoreIncomes.Count) return;
+        Member.MoreIncomes.RemoveAt(index);
+        Session.Changed();
+    }
+}

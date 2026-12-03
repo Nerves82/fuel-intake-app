@@ -178,6 +178,11 @@ public static partial class ActivityLog
                 words.Add($"Household member {int.Parse(m.Groups[2].Value) + 1}");
                 continue;
             }
+            if (m.Success && m.Groups[1].Value == "moreIncomes")
+            {
+                words.Add($"Income {int.Parse(m.Groups[2].Value) + 2}"); // the first income is the member's own fields
+                continue;
+            }
             var name = m.Success ? m.Groups[1].Value : raw;
             if (name is "client" or "staff" or "application" or "fuelElectric" or "incomeExpenses" && words.Count == 0)
             {

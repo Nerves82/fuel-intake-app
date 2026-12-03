@@ -72,12 +72,7 @@
             <SelectBox Label="Military status" @bind-Value="member.MilitaryStatus" Options="ChoiceLists.Military" />
             <SelectBox Label="Occupation (14+)" @bind-Value="member.Occupation" Options="ChoiceLists.Occupation"
                        Hint="N/A for members under 14" />
-            <MoneyBox Label="Income per month" @bind-Value="member.IncomePerMonth" />
-            <SelectBox Label="Income source" @bind-Value="member.IncomeSource" Options="ChoiceLists.IncomeSource" />
-            @if (member.IncomeSource == "Other")
-            {
-                <TextBox Label="Other income source: what is it?" @bind-Value="member.IncomeSourceOther" Placeholder="e.g. help from family" />
-            }
+            <MemberIncomeFields Member="member" />
             <DateBox Label="Income verified in ACCESS" @bind-Value="member.IncomeVerifiedDate" />
         </div>
         </CascadingValue>
