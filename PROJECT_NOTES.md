@@ -674,6 +674,21 @@ Small deliberate changes from the workbook:
   count on the header's Notes button, and as a "⚑ 2 to-dos" badge in the clients list (red with "· 1 overdue").
   `TodoSummary` (Core) does the counting; overdue = due date before today.
 
+## Blank paperwork (2026-12-03)
+
+- Steve: print a full pack of blank paperwork, with no information or with the current staff member's details, chosen
+  the same way as a client's pack. Header (no client open) → **Blank paperwork**, also linked from "New client from paper
+  application". Same pack list and form ticks as the Print tab (shared `PacketPicker`); **Filled in**: nothing, or a
+  staff member from the Staff list (defaults to the signed-in person): their name, initials, phone and email go where
+  the forms ask. The agency's own details (CAP name, office, fax, invoice contact) print as on any copy.
+- Printed from `BlankPaperwork.Record(staff)` with `PrintContext.Blank`: no dates, totals, ticks or worked-out values.
+  The Cover Sheet's GoEngage file names show how to name them (`F_Last_signed_intake_mm_dd_yy`); the GoEngage Data sheet
+  gets 8 empty household rows to write in. The Application Forms Pack adds the Fuel Order (tick the Electric Pledge too).
+- Saved to `_Fuel Intake Settings\Blank forms\` in the team folder (anyone can reprint), named
+  `blank_<pack>` or `blank_<pack>_<initials>`, and opened to print.
+- Print tab **Preview** was "not working": it opened at the very bottom of the tab, below Client documents and the
+  GoEngage upload. It now opens right under the buttons and scrolls into view (same on Blank paperwork).
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

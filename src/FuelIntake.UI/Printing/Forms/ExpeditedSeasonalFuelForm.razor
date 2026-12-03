@@ -30,7 +30,7 @@
             <F L="FAX:" V="@Ph(s.OfficeFax)" W="1.9in" Bold="true" />
         </div>
         <div class="row esf-row">
-            <F L="DATE:" V="@D(P.Today)" W="1.6in" Bold="true" />
+            <F L="DATE:" V="@(P.Blank ? "" : D(P.Today))" W="1.6in" Bold="true" />
         </div>
         <div class="row esf-row">
             <F L="Applicant's Name:" V="@c.ClientFullName" Grow="true" Bold="true" />

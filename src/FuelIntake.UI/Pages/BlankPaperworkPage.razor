@@ -1,0 +1,193 @@
+@using FuelIntake.Core.Contacts
+@using FuelIntake.Core.Hosting
+@using FuelIntake.Core.Model
+@using FuelIntake.Core.Packets
+@using FuelIntake.Core.Storage
+@using FuelIntake.UI.Printing
+@inject IntakeSession Session
+@inject PacketRenderer Renderer
+@inject IPdfPrinter Printer
+@inject IFileOutput Output
+@inject IDataFolder Folder
+@inject IJSRuntime JS
+
+<main class="page">
+    <h1>Print blank paperwork</h1>
+    <p class="lead">The same packs and forms as a client's, with nothing about a client on them: to hand out, mail, or keep on
+        hand for walk-ins and home visits.</p>
+
+    <section class="card">
+        <h2>Filled in</h2>
+        <label class="radio block">
+            <input type="radio" name="blank-fill" checked="@(!withStaff)" @onchange="() => SetStaff(false)" />
+            <span><strong>Nothing</strong>: completely blank</span>
+        </label>
+        <label class="radio block">
+            <input type="radio" name="blank-fill" checked="@withStaff" @onchange="() => SetStaff(true)" />
+            <span><strong>Staff details</strong>: a staff member's name, initials, phone and email where the forms ask for them</span>
+        </label>
+        @if (withStaff)
+        {
+            @if (Session.Staff.Members.Count == 0)
+            {
+                <p class="problem">The Staff list is empty: add staff in <button class="link" @onclick="() => Session.Go(Screen.Settings)">Staff, vendors &amp; settings</button>.</p>
+            }
+            else
+            {
+                <div class="field">
+                    <label for="blank-staff">Staff member</label>
+                    <select id="blank-staff" value="@staffName" @onchange="e => SetStaffName(e.Value?.ToString())">
+                        @foreach (var m in Session.Staff.Members)
+                        {
+                            <option value="@m.Name">@m.Name@(string.IsNullOrWhiteSpace(m.Initials) ? "" : $" ({m.Initials})")</option>
+                        }
+                    </select>
+                    @if (Staff is { } s)
+                    {
+                        <div class="hint">Prints: @s.Name@(Join(s.Initials, PrintContext.Ph(s.Phone), s.Email))</div>
+                    }
+                </div>
+            }
+        }
+        <p class="note small">The agency's own details (name, office, fax, where to send invoices) are on every copy, as on a client's.
+            Dates, totals and ticks are left for the client or staff to fill in.</p>
+    </section>
+
+    <PacketPicker PackIndex="packIndex" Selected="selected" PackPicked="PickPack" FormToggled="t => Toggle(t.Form, t.On)"
+                  StaffOnlyWarning="false" Group="blank-pack"
+                  PackNote="The Application Forms Pack adds the Fuel Order; tick the Electric Pledge too for a disconnect notice." />
+
+    <section class="card">
+        <div class="grid">
+            <div class="field wide">
+                <label for="blank-file">File name</label>
+                <div class="inline"><input id="blank-file" @bind="fileName" @bind:event="oninput" /><span>.pdf</span></div>
+                <div class="hint">Saved in the team folder's <strong>@BlankPaperwork.FolderName</strong> folder (in @DataFolderRules.SettingsFolderName), so anyone can reprint it.</div>
+            </div>
+        </div>
+        <label class="check"><input type="checkbox" @bind="openAfter" /><span>Open the PDF after saving (to print it)</span></label>
+        <div class="actions">
+            <button disabled="@(busy || !CanPrint || string.IsNullOrWhiteSpace(fileName))" @onclick="Save">@(busy ? "Saving…" : "Save PDF")</button>
+            <button class="secondary" disabled="@(busy || previewing || !CanPrint)" @onclick="Preview">@(previewing ? "Making preview…" : "Preview")</button>
+            @if (savedFolder is not null)
+            {
+                <button class="secondary" @onclick="() => Output.OpenAsync(savedFolder)">Open the @BlankPaperwork.FolderName folder</button>
+            }
+        </div>
+        @if (message is not null) { <p class="@(isError ? "problem" : "ok")">@message</p> }
+        @if (savedAt is not null)
+        {
+            <p><button class="link" @onclick="() => Output.OpenAsync(savedAt)">Open @Path.GetFileName(savedAt)</button></p>
+        }
+    </section>
+
+    @if (previewHtml is not null)
+    {
+        <section class="card" id="blank-preview">
+            <div class="row-between"><h2>Preview</h2><button class="link" @onclick="() => previewHtml = null">Close preview</button></div>
+            <iframe class="preview" srcdoc="@previewHtml" title="Preview of the blank forms"></iframe>
+        </section>
+    }
+</main>
+
+@code {
+    private int packIndex = 2; // Application Forms Pack, as on the Print tab
+    private HashSet<FormId> selected = [];
+    private string fileName = "";
+    private bool withStaff, openAfter = true, busy, previewing, isError, scrollToPreview;
+    private string? staffName, message, savedAt, savedFolder, previewHtml;
+
+    protected override void OnInitialized()
+    {
+        // the signed-in person, when they're on the Staff list
+        staffName = Session.Staff.FindByName(Session.Me.Name)?.Name ?? Session.Staff.Members.FirstOrDefault()?.Name;
+        PickPack(packIndex);
+    }
+
+    private StaffMember? Staff => withStaff ? Session.Staff.FindByName(staffName) : null;
+
+    private bool CanPrint => selected.Count > 0 && (!withStaff || Staff is not null);
+
+    private static string Join(params string?[] parts)
+    {
+        var shown = parts.Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        return shown.Count == 0 ? "" : " · " + string.Join(" · ", shown);
+    }
+
+    private PacketDefinition? Pack => packIndex >= 0 ? PacketCatalog.Packs[packIndex] : null;
+
+    private void SetStaff(bool on) { var auto = IsAutoNamed; withStaff = on; if (auto) Rename(); Clear(); }
+
+    private void SetStaffName(string? name) { var auto = IsAutoNamed; staffName = name; if (auto) Rename(); Clear(); }
+
+    private void PickPack(int index)
+    {
+        packIndex = index;
+        if (index >= 0) selected = PacketCatalog.FormsFor(PacketCatalog.Packs[index], null).ToHashSet();
+        Rename(); Clear();
+    }
+
+    private void Toggle(FormId f, bool on)
+    {
+        var auto = IsAutoNamed;
+        if (on) selected.Add(f); else selected.Remove(f);
+        packIndex = -1;
+        if (auto) Rename();
+        Clear();
+    }
+
+    /// <summary>True while the file name is still one the page made (so changing the choice renames it).</summary>
+    private bool IsAutoNamed => fileName.Length == 0
+        || PacketCatalog.Packs.Prepend(null).Any(p => Session.Staff.Members.Select(m => (StaffMember?)m).Prepend(null)
+            .Any(s => fileName == BlankPaperwork.FileName(p, s)));
+
+    private void Rename() => fileName = BlankPaperwork.FileName(Pack, Staff);
+
+    private void Clear() { message = null; savedAt = null; }
+
+    private PrintContext Context()
+    {
+        var r = BlankPaperwork.Record(Staff);
+        var calc = new IntakeCalculations(r, new CalculationContext(Session.Settings, Session.Staff, Session.Vendors, Session.Today, Session.Compliance));
+        return new PrintContext(r, calc, Session.Settings, Session.Today) { Blank = true };
+    }
+
+    private IReadOnlyList<FormId> Ordered => selected.OrderBy(f => (int)f).ToList();
+
+    private async Task Preview()
+    {
+        previewing = true; message = null; isError = false;
+        try
+        {
+            previewHtml = await Renderer.RenderAsync(Context(), Ordered, fileName);
+            scrollToPreview = true;
+        }
+        catch (Exception ex) { previewHtml = null; isError = true; message = "Couldn't make the preview: " + ex.Message; }
+        finally { previewing = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!scrollToPreview) return;
+        scrollToPreview = false;
+        try { await JS.InvokeVoidAsync("fuelIntake.scrollToId", "blank-preview"); }
+        catch (Exception) { /* no script (static preview) */ }
+    }
+
+    private async Task Save()
+    {
+        busy = true; message = null; savedAt = null; isError = false;
+        try
+        {
+            var folder = BlankPaperwork.Folder(Folder.Current.Path);
+            var html = await Renderer.RenderAsync(Context(), Ordered, fileName);
+            var pdf = await Printer.PrintAsync(html);
+            savedAt = await Output.SaveAsync(folder, ClientFolders.SafeName(fileName.Trim()) + ".pdf", pdf);
+            savedFolder = folder;
+            message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} blank form{(selected.Count == 1 ? "" : "s")}{(Staff is { } s ? $", with {s.Name}'s details" : "")}).";
+            if (openAfter) await Output.OpenAsync(savedAt);
+        }
+        catch (Exception ex) { isError = true; message = "Couldn't save the PDF: " + ex.Message; }
+        finally { busy = false; }
+    }
+}

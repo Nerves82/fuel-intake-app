@@ -3,7 +3,9 @@
 @using FuelIntake.Core.Lists
 @using FuelIntake.Core.Packets
 @{ var r = P.R; var c = P.C; var fe = r.FuelElectric; var a = r.Application; var ft = fe.FuelType; var ct = a.CrisisType; var sfa = a.SeasonalFuelStatus;
-   var first = r.Client.FirstName; var last = r.Client.LastName; var fmt = P.Settings.FileDateFormat; var date = r.Staff.AppDate ?? P.Today; }
+   var first = r.Client.FirstName; var last = r.Client.LastName; var fmt = P.Settings.FileDateFormat; var date = r.Staff.AppDate ?? P.Today;
+   // a blank copy shows how to name each file (nothing about a client, no date)
+   string Name(string pattern) => P.Blank ? PacketCatalog.FileNameGuide(pattern, fmt) : PacketCatalog.ExpandFileName(pattern, first, last, date, fmt); }
 <div class="sheet staff">
     <div class="brandrow"><div class="logo"></div><h1>NEKCA Crisis Fuel / Electric Assistance — Packet Cover &amp; Status Sheet</h1></div>
     <div class="sub">Staple to the front of the packet. Update the Status block each time the file is touched; the last checked stage is the current status.
@@ -19,9 +21,9 @@
             <td class="k">Seasonal Fuel</td><td><Bx C="@(sfa == "Active")" /> Active <Bx C="@(sfa == "Pending")" /> Pending <Bx C="@(sfa == "Closed/Denied")" /> Closed</td></tr>
         <tr><td class="k">Fuel remaining</td><td class="x">@a.CurrentQuantity @(string.IsNullOrEmpty(fe.FuelOrder.FuelLasts) ? "" : "   Lasts: " + fe.FuelOrder.FuelLasts)</td>
             <td class="k">Disconnect date</td><td class="x">@D(fe.ElectricPledge.DisconnectDate)</td></tr>
-        <tr><td class="k">HH size</td><td><span class="x">@c.HouseholdSize</span> &nbsp; FPL %: <span class="x">@FuelIntake.Core.Formatting.Percent.Format(c.FplPercent)</span> &nbsp;
-                Under limit: <Bx C="@(c.UnderIncomeLimit == true)" /> Yes <Bx C="@(c.UnderIncomeLimit == false)" /> No</td>
-            <td class="k">Gross mo. income</td><td class="x">@MD(c.IncomeTotal)</td></tr>
+        <tr><td class="k">HH size</td><td><span class="x">@P.Calc(c.HouseholdSize.ToString())</span> &nbsp; FPL %: <span class="x">@P.Calc(FuelIntake.Core.Formatting.Percent.Format(c.FplPercent))</span> &nbsp;
+                Under limit: <Bx C="@(!P.Blank && c.UnderIncomeLimit == true)" /> Yes <Bx C="@(!P.Blank && c.UnderIncomeLimit == false)" /> No</td>
+            <td class="k">Gross mo. income</td><td class="x">@P.Calc(MD(c.IncomeTotal))</td></tr>
     </table>
 
     <div class="sect">STATUS (check each stage as it is reached)</div>
@@ -85,10 +87,10 @@
     <div class="sect">GOENGAGE UPLOAD — scan and combine into these PDF packets before uploading</div>
     <table class="kv tight">
         <tr><th style="width:24%">PDF packet</th><th>File name</th><th style="width:32%">Uploaded to GoEngage</th></tr>
-        <tr><td><b>Intake Form Package</b></td><td class="x">@PacketCatalog.ExpandFileName(PacketCatalog.IntakePackage.FileNamePattern, first, last, date, fmt)</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
-        <tr><td><b>Consent Forms Pack</b></td><td class="x">@PacketCatalog.ExpandFileName("{Initial}_{Last}_fa_consent_forms_26-27", first, last, date, fmt)</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
-        <tr><td><b>Application Forms Pack</b></td><td class="x">@PacketCatalog.ExpandFileName(PacketCatalog.ApplicationPack.FileNamePattern, first, last, date, fmt)</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
-        <tr><td><b>Invoice Packet</b></td><td class="x">@PacketCatalog.ExpandFileName("{Initial}_{Last}_invoice_packet_", first, last, date, fmt)mm_dd_yy</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
+        <tr><td><b>Intake Form Package</b></td><td class="x">@Name(PacketCatalog.IntakePackage.FileNamePattern)</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
+        <tr><td><b>Consent Forms Pack</b></td><td class="x">@Name("{Initial}_{Last}_fa_consent_forms_26-27")</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
+        <tr><td><b>Application Forms Pack</b></td><td class="x">@Name(PacketCatalog.ApplicationPack.FileNamePattern)</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
+        <tr><td><b>Invoice Packet</b></td><td class="x">@(P.Blank ? PacketCatalog.FileNameGuide("{Initial}_{Last}_invoice_packet_", fmt) : PacketCatalog.ExpandFileName("{Initial}_{Last}_invoice_packet_", first, last, date, fmt))mm_dd_yy</td><td>☐ Date: &nbsp; &nbsp; &nbsp; Init:</td></tr>
     </table>
 
     <div class="sect">FOLLOW-UP LOG</div>
