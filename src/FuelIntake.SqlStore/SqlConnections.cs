@@ -18,7 +18,7 @@ public static class SqlConnections
             await conn.OpenAsync(ct);
             return conn;
         }
-        catch (SqlException ex) when (Classify(ex.Errors.Cast<SqlError>().Select(e => e.Number).Append(ex.Number)) is { } reason)
+        catch (SqlException ex) when (Classify(ex) is { } reason)
         {
             await conn.DisposeAsync();
             throw new StorageUnavailableException(reason, ex);
@@ -28,6 +28,22 @@ public static class SqlConnections
             await conn.DisposeAsync();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Whether a failed open is worth waiting out: the database waking up, or the network. A connection-level network
+    /// failure ("A network-related or instance-specific error…") carries a provider error number (0, 35, 258 "wait
+    /// timed out"…) with severity 20, or a socket error underneath.
+    /// </summary>
+    public static UnavailableReason? Classify(SqlException ex)
+    {
+        var numbers = ex.Errors.Cast<SqlError>().Select(e => e.Number).Append(ex.Number).ToList();
+        if (Classify(numbers) is { } reason) return reason;
+        var connectionLevel = ex.Class >= 20 && numbers.Any(n => n is 0 or 35 or 258);
+        var socket = false;
+        for (Exception? e = ex.InnerException; e is not null; e = e.InnerException)
+            if (e is System.Net.Sockets.SocketException or System.ComponentModel.Win32Exception or TimeoutException) socket = true;
+        return connectionLevel || socket ? UnavailableReason.Unreachable : null;
     }
 
     /// <summary>SQL error numbers that mean "try again shortly".</summary>
@@ -43,7 +59,7 @@ public static class SqlConnections
     // "busy / moving / reconfiguring, retry" errors
     private static readonly HashSet<int> Waking = [40613, 40197, 40501, 40540, 40544, 40549, 40550, 40551, 40552, 40553, 49918, 49919, 49920, 10928, 10929];
 
-    // -2 timeout; 53/11001 server not found (offline, DNS); 64, 121, 233, 10053, 10054, 10060, 10061: connection dropped,
+    // -2 / 258 timeout; 53/11001 server not found (offline, DNS); 64, 121, 233, 10053, 10054, 10060, 10061: connection dropped,
     // refused or timed out on the network
-    private static readonly HashSet<int> Network = [-2, 53, 64, 121, 233, 10053, 10054, 10060, 10061, 11001];
+    private static readonly HashSet<int> Network = [-2, 53, 64, 121, 233, 258, 10053, 10054, 10060, 10061, 11001];
 }
