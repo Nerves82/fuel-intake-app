@@ -123,6 +123,9 @@ public interface IPdfMerger
 {
     /// <summary>The parts' pages, in order, as one PDF. Throws <see cref="PdfMergeException"/> naming a part it can't read.</summary>
     Task<byte[]> MergeAsync(IReadOnlyList<PdfPart> parts, CancellationToken ct = default);
+
+    /// <summary>How many pages a PDF has. Throws <see cref="PdfMergeException"/> when it can't be read.</summary>
+    Task<int> PageCountAsync(byte[] pdf, CancellationToken ct = default);
 }
 
 public sealed class PdfMergeException(string part, string reason) : Exception($"{part} couldn't be combined: {reason}")

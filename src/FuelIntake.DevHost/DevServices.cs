@@ -130,6 +130,9 @@ public static class DevServices
     {
         public Task<byte[]> MergeAsync(IReadOnlyList<FuelIntake.Core.Uploads.PdfPart> parts, CancellationToken ct = default) =>
             throw new NotSupportedException("Combining PDFs works in the desktop app.");
+        // a rough count is enough for the preview
+        public Task<int> PageCountAsync(byte[] pdf, CancellationToken ct = default) =>
+            Task.FromResult(System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(pdf), @"/Type\s*/Page[^s]").Count);
     }
 
     /// <summary>Preview: pretends to make the upload folder (nothing is written).</summary>

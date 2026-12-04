@@ -492,3 +492,10 @@ ul.issues .rule-help { margin-left: 6px; }
 .new-files li { margin: .2rem 0; }
 .new-files li button { margin-left: .5rem; }
 .screen-error h2 { color: var(--danger, #a4262c); }
+/* Print tab: forms to sign */
+.badge.waiting { background: #fff4ce; color: #6a4b00; border: 1px solid #e6c34a; }
+.badge.signed { background: #e3f4e5; color: #1e5b26; border: 1px solid #8fc79a; }
+.waiting-signed { list-style: none; padding: 0; margin: .5rem 0; }
+.waiting-signed li { padding: .4rem 0; border-top: 1px solid var(--line, #ddd); display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.waiting-signed .sign-check { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.waiting-signed .sign-check p { margin: 0; }

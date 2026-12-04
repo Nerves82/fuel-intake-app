@@ -43,6 +43,45 @@
     }
 </section>
 
+<section class="card forms-to-sign">
+    <h2>Forms to sign</h2>
+    <p class="note">The client signs @(Session.HasStateReview ? "Intake pages 1–2, the Application, the Income/Expense Worksheet and the 201SF" : "Intake pages 1–2, the Application and the Income/Expense Worksheet").
+        <strong>Save the forms to sign</strong> saves each packet (as the GoEngage upload expects) and opens them to print. When the signed
+        pages come back, scan each packet and add it here: the signed copy takes the unsigned PDF's place.</p>
+    <div class="actions">
+        <button disabled="@(signBusy || busy)" @onclick="SaveFormsToSign">@(signBusy && signFor is null ? "Saving…" : "Save the forms to sign")</button>
+        <span class="note small">@string.Join(" + ", FuelIntake.Core.Packets.Signing.SignaturePacks(Session.HasStateReview).Select(p => p.Name))</span>
+    </div>
+    @if (waitingSigned.Count > 0)
+    {
+        <ul class="waiting-signed">
+            @foreach (var w in waitingSigned)
+            {
+                var file = w.FileName;
+                <li>
+                    <span class="badge waiting">waiting for signatures</span>
+                    <strong>@file</strong>
+                    <span class="note small">printed @w.PrintedAt.ToLocalTime().ToString("M/d h:mm tt")@(w.Pages > 0 ? $", {w.Pages} pages" : "")</span>
+                    <button class="small" disabled="@signBusy" @onclick="() => PickSignedCopy(file)">Add the signed copy…</button>
+                    @if (signFor == file && signCheck is not null)
+                    {
+                        <div class="sign-check">
+                            <p class="warn">@signCheck</p>
+                            <button class="small" disabled="@signBusy" @onclick="UseSignedCopy">Use @signScan?.Name anyway</button>
+                            <button class="link" disabled="@signBusy" @onclick="CancelSignedCopy">Cancel</button>
+                        </div>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    else if (Session.Record!.Signatures.Any(x => x.SignedAt is not null))
+    {
+        <p class="ok small">Every saved form to sign has its signed copy.</p>
+    }
+    @if (signMessage is not null) { <p class="@(signError ? "problem" : "ok")">@signMessage</p> }
+</section>
+
 @if (previewHtml is not null)
 {
     <section class="card" id="print-preview">
@@ -98,7 +137,10 @@
             {
                 var name = d;
                 <li>
-                    @name <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button>
+                    @name
+                    @if (FuelIntake.Core.Packets.Signing.IsSigned(Session.Record!, name)) { <span class="badge signed">signed</span> }
+                    else if (FuelIntake.Core.Packets.Signing.IsWaiting(Session.Record!, name)) { <span class="badge waiting">waiting for signatures</span> }
+                    <button class="link" disabled="@docBusy" @onclick="() => OpenDoc(name)">Open</button>
                     <button class="link" disabled="@docBusy" @onclick="() => CopyPath(name)" title="Copies where this PDF is in the client files folder: paste it into the File name box of any Open window">Copy path</button>
                     @if (FuelIntake.Core.Documents.ClientDocuments.CanDelete(name))
                     {
@@ -130,6 +172,11 @@
     <p class="note">GoEngage's file picker can't easily reach the client's files. <strong>Prepare for upload</strong> puts the
         PDFs to upload into the client's files folder, <strong>Documents\@FuelIntake.Core.Documents.ClientFilesFolder.RootName\@(clientFolder?.Name ?? FuelIntake.Core.Documents.ClientFilesFolder.FolderName(Session.Record!.Client.FirstName, Session.Record.Client.LastName))\@FuelIntake.Core.Documents.ClientFilesFolder.UploadSubfolder</strong>, easy to find from the picker. Staff-only PDFs (SSNs and income)
         are never included. Delete the folder when the upload is done; the app also removes any left over from an earlier day.</p>
+    @if (waitingSigned.Count > 0)
+    {
+        <p class="warn">Still waiting for signed copies: @string.Join(", ", waitingSigned.Select(w => w.FileName)). Add them under
+            Forms to sign first, or the unsigned versions are what goes up.</p>
+    }
     @if (upFiles is null)
     {
         <p class="note">Looking at the client's files…</p>
@@ -307,6 +354,104 @@
         finally { docBusy = false; }
     }
 
+    /// <summary>
+    /// Prints these forms to a PDF in the client's files. Refuses to replace a signed copy. A PDF with forms the client
+    /// signs is recorded as waiting for its signed copy. Returns where it was saved.
+    /// </summary>
+    private async Task<string> SaveFormsAsync(IReadOnlyList<FormId> forms, string name)
+    {
+        if (FuelIntake.Core.Packets.Signing.IsSigned(Session.Record!, name) && (await Session.ClientFilesAsync()).Contains(name, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"{name} is the client's signed copy: saving would replace it with an unsigned one. Change the file name.");
+        var html = await Renderer.RenderAsync(Context(), forms, Path.GetFileNameWithoutExtension(name));
+        var pdf = await Printer.PrintAsync(html);
+        var at = await Output.SaveAsync(Session.Folder!.Id, name, pdf);
+        var saved = Path.GetFileName(at);
+        await Files.SavedAsync(saved, pdf);
+        if (forms.Any(FuelIntake.Core.Packets.Signing.NeedsSignature))
+        {
+            int pages;
+            try { pages = await Merger.PageCountAsync(pdf); } catch (Exception) { pages = 0; }
+            await Session.PrintedForSigningAsync(saved, forms, pages);
+        }
+        return at;
+    }
+
+    // ---- forms to sign
+
+    private string? signMessage;
+    private bool signBusy, signError;
+    private string? signFor;                  // the PDF a picked scan is for, while its page count is being confirmed
+    private FuelIntake.Core.Documents.PickedFile? signScan;
+    private int signScanPages;
+    private string? signCheck;
+
+    private IReadOnlyList<FuelIntake.Core.Model.SignatureRecord> waitingSigned = [];
+
+    private async Task SaveFormsToSign()
+    {
+        signBusy = true; signMessage = null; signError = false;
+        var saved = new List<string>();
+        try
+        {
+            await Session.SaveAsync();
+            var r = Session.Record!;
+            foreach (var pack in FuelIntake.Core.Packets.Signing.SignaturePacks(Session.HasStateReview))
+            {
+                var forms = PacketCatalog.FormsFor(pack, r.Application.CrisisType);
+                var name = Name(pack.FileNamePattern) + ".pdf";
+                saved.Add(Path.GetFileName(await SaveFormsAsync(forms, name)));
+            }
+            signMessage = $"Saved {string.Join(", ", saved)}. Print them for the client to sign; when the signed pages come back, scan each packet and add it below.";
+            if (openAfter) foreach (var f in saved) await Output.OpenAsync(await Output.LocateAsync(Session.Folder!.Id, f));
+        }
+        catch (Exception ex)
+        {
+            signError = true;
+            signMessage = (saved.Count > 0 ? $"Saved {string.Join(", ", saved)}, then stopped: " : "Couldn't save the forms to sign: ") + ex.Message;
+        }
+        finally { signBusy = false; await LoadUploadsAsync(); }
+    }
+
+    /// <summary>Staff pick the signed scan for a PDF: checked (a PDF, its pages), then it takes the PDF's place.</summary>
+    private async Task PickSignedCopy(string fileName)
+    {
+        signBusy = true; signMessage = null; signError = false; signFor = null; signScan = null; signCheck = null;
+        try
+        {
+            var picked = await Picker.PickPdfsAsync();
+            if (picked.Count == 0) return;
+            if (picked.Count > 1) throw new InvalidOperationException("Pick one scan: the signed copy of this PDF.");
+            var scan = picked[0];
+            if (scan.Content.Length > FuelIntake.Core.Documents.ClientDocuments.MaxBytes) throw new InvalidOperationException($"{scan.Name} is bigger than {FuelIntake.Core.Documents.ClientDocuments.MaxBytes / 1024 / 1024} MB.");
+            if (!FuelIntake.Core.Documents.ClientDocuments.IsPdf(scan.Content)) throw new InvalidOperationException($"{scan.Name} isn't a PDF.");
+            var pages = await Merger.PageCountAsync(scan.Content);
+            var printed = FuelIntake.Core.Packets.Signing.Find(Session.Record!, fileName)?.Pages ?? 0;
+            signFor = fileName; signScan = scan; signScanPages = pages;
+            signCheck = FuelIntake.Core.Packets.Signing.PageCheck(printed, pages);
+            if (signCheck is null) await UseSignedCopy();   // looks right: no extra click
+        }
+        catch (Exception ex) { signError = true; signMessage = "Couldn't add the signed copy: " + ex.Message; signFor = null; signScan = null; }
+        finally { signBusy = false; }
+    }
+
+    private async Task UseSignedCopy()
+    {
+        if (signFor is not { } fileName || signScan is not { } scan) return;
+        signBusy = true; signError = false;
+        try
+        {
+            // the signed copy takes the unsigned PDF's place: same name, so GoEngage upload packets use it
+            await Output.SaveAsync(Session.Folder!.Id, fileName, scan.Content);
+            await Files.SavedAsync(fileName, scan.Content);
+            await Session.SignedCopyAddedAsync(fileName, signScanPages);
+            signMessage = $"{fileName} is now the signed copy (from {scan.Name}); the unsigned version is gone (the app can print it again any time).";
+        }
+        catch (Exception ex) { signError = true; signMessage = "Couldn't add the signed copy: " + ex.Message; }
+        finally { signFor = null; signScan = null; signCheck = null; signBusy = false; await LoadUploadsAsync(); }
+    }
+
+    private void CancelSignedCopy() { signFor = null; signScan = null; signCheck = null; }
+
     private async Task OpenSaved()
     {
         try { if (savedAt is not null) await Output.OpenAsync(savedAt); }
@@ -335,6 +480,7 @@
             }
             upFiles = uploadable;
             keptBack = FuelIntake.Core.Uploads.GoEngageUploads.KeptBack(files);
+            waitingSigned = FuelIntake.Core.Packets.Signing.Waiting(Session.Record!, docs);
             clientFolder = await Files.CheckAsync();
             upName = clientFolder is null ? null : FuelIntake.Core.Documents.ClientFilesFolder.UploadFolder(clientFolder.Name);
             upFolder = upName is null ? null : await Uploads.FindAsync(upName);
@@ -502,12 +648,9 @@
         try
         {
             await Session.SaveAsync();
-            var html = await Renderer.RenderAsync(Context(), Ordered, fileName);
-            var pdf = await Printer.PrintAsync(html);
-            var name = ClientFolders.SafeName(fileName.Trim()) + ".pdf";
-            savedAt = await Output.SaveAsync(Session.Folder!.Id, name, pdf);
-            await Files.SavedAsync(Path.GetFileName(savedAt), pdf);
-            message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} form{(selected.Count == 1 ? "" : "s")}).";
+            savedAt = await SaveFormsAsync(Ordered, ClientFolders.SafeName(fileName.Trim()) + ".pdf");
+            message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} form{(selected.Count == 1 ? "" : "s")})."
+                + (Ordered.Any(FuelIntake.Core.Packets.Signing.NeedsSignature) ? " It has forms the client signs: add the signed copy under Forms to sign when it's back." : "");
             isError = false;
             await LoadUploadsAsync();
             if (openAfter) await Output.OpenAsync(savedAt);

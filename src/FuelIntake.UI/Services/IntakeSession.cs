@@ -242,6 +242,29 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         await SaveAsync();
     }
 
+    /// <summary>A PDF with forms the client signs was saved: it waits for its signed copy.</summary>
+    public async Task PrintedForSigningAsync(string fileName, IEnumerable<FuelIntake.Core.Packets.FormId> forms, int pages)
+    {
+        if (Record is null) return;
+        FuelIntake.Core.Packets.Signing.Printed(Record, fileName, forms, pages, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>The signed copy took a PDF's place.</summary>
+    public async Task SignedCopyAddedAsync(string fileName, int pages)
+    {
+        if (Record is null) return;
+        FuelIntake.Core.Packets.Signing.Signed(Record, fileName, pages, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>Whether the client has the 201SF tab (so their forms to sign include the 201SF).</summary>
+    public bool HasStateReview => ExtraTabs.Any(t => t.Id == FuelIntake.Core.Compliance.InputTabs.Vermont201SF);
+
     public void Go(Screen screen)
     {
         Screen = screen;

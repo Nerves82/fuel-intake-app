@@ -25,6 +25,9 @@ public sealed class IntakeRecord
     /// <summary>Staff notes on this client, oldest first.</summary>
     public List<StaffNote> Notes { get; set; } = [];
 
+    /// <summary>PDFs printed with forms the client signs, and whether the signed copy is in. See <see cref="Packets.Signing"/>.</summary>
+    public List<SignatureRecord> Signatures { get; set; } = [];
+
     public StaffSection Staff { get; set; } = new();
     public ClientSection Client { get; set; } = new();
     public List<HouseholdMember> Household { get; set; } = [];
@@ -199,6 +202,20 @@ public sealed class HouseholdMember
     /// <summary>GoEngage occupation (members 14+); "N/A" for younger members.</summary>
     public string? Occupation { get; set; }
     public DateOnly? IncomeVerifiedDate { get; set; }
+}
+
+/// <summary>A PDF the app saved with forms the client signs: waiting for the signed copy until <see cref="SignedAt"/>.</summary>
+public sealed class SignatureRecord
+{
+    public string FileName { get; set; } = "";
+    /// <summary>The forms in it, in order (<see cref="Packets.FormId"/> names).</summary>
+    public List<string> Forms { get; set; } = [];
+    public int Pages { get; set; }
+    public DateTimeOffset PrintedAt { get; set; }
+    public string? PrintedBy { get; set; }
+    public DateTimeOffset? SignedAt { get; set; }
+    public string? SignedBy { get; set; }
+    public int? SignedPages { get; set; }
 }
 
 /// <summary>One more income of a household member: a monthly amount and its source.</summary>
