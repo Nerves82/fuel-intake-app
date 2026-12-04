@@ -1,0 +1,135 @@
+@* Settings > Vendors: where the Fuel Team Vendor List is in Microsoft Lists, so saving the vendor list also changes it. *@
+@using FuelIntake.Core.MicrosoftLists
+@inject IntakeSession Session
+
+<section class="card vendor-list">
+    <div class="row-between">
+        <h2>Microsoft List</h2>
+        <span class="badge @(Link.On ? "synced" : "")">@(Link.On ? "Linked" : "Not linked")</span>
+    </div>
+    <p class="note">
+        Link the vendor list to the <strong>Fuel Team Vendor List</strong> in Microsoft Lists: then every time the vendor list
+        is saved here, the List gets the same changes (vendors added, changed and removed). Each person signs in with their
+        own Microsoft account the first time, and needs permission to edit the List. Saved for everyone.
+    </p>
+    <label class="check-line"><input type="checkbox" @bind="form.UseList" /> Change the Microsoft List when the vendor list is saved</label>
+    <div class="grid">
+        <div class="field wide">
+            <label>SharePoint site address (or paste the List's address)</label>
+            <input @bind="form.SiteUrl" @bind:after="SiteChanged" placeholder="https://yourorg.sharepoint.com/sites/CrisisFuel" />
+        </div>
+        <div class="field wide"><label>List name</label><input @bind="form.ListName" placeholder="Fuel Team Vendor List" /></div>
+    </div>
+    <details class="vendor-list-signin" open="@form.UseOwnApp">
+        <summary>Sign-in options</summary>
+        <label class="check-line"><input type="radio" name="vl-signin" checked="@(!form.UseOwnApp)" @onchange="() => form.UseOwnApp = false" />
+            Microsoft's own sign-in app (no IT setup)</label>
+        <p class="note">Uses Microsoft's "Microsoft Graph Command Line Tools" app (the same as NEKCA CRM's call log). The first sign-in
+            asks you to allow it to read and write the SharePoint sites you can already open. If NEKCA only lets administrators
+            approve that, Test connection says so.</p>
+        <label class="check-line"><input type="radio" name="vl-signin" checked="@form.UseOwnApp" @onchange="() => form.UseOwnApp = true" />
+            NEKCA's own app registration (made by IT)</label>
+        <div class="grid">
+            @if (form.UseOwnApp)
+            {
+                <div class="field wide"><label>App registration: Application (client) ID</label>
+                    <input @bind="form.ClientId" placeholder="00000000-0000-0000-0000-000000000000" /></div>
+                <div class="field"><label>SharePoint permission the app was given</label>
+                    <select @bind="form.SitesPermission">
+                        @foreach (var p in VendorListSettings.Permissions) { <option value="@p">@p</option> }
+                    </select>
+                </div>
+            }
+            <div class="field"><label>Directory (tenant) ID</label><input @bind="form.TenantId" placeholder="organizations" /></div>
+        </div>
+    </details>
+    <div class="actions">
+        <button class="secondary" @onclick="Test" disabled="@testing">@(testing ? "Testing… (a Microsoft sign-in may open)" : "Test connection")</button>
+        <span class="spacer"></span>
+        <button @onclick="Save" disabled="@testing">Save List settings</button>
+    </div>
+    @foreach (var p in problems) { <p class="problem">@p</p> }
+    @if (saved is not null) { <p class="ok">@saved</p> }
+    @if (check is { } c)
+    {
+        @if (c.Problem is not null) { <p class="problem">@c.Problem</p> }
+        else
+        {
+            <ul class="check-list">
+                <li>Signed in as @c.SignedInAs</li>
+                <li>Found @c.Found.Count of @VendorListMap.ColumnNames.Count vendor columns@(c.Missing.Count > 0 ? $"; not found: {string.Join(", ", c.Missing)}" : "")</li>
+                <li>@c.Rows row@(c.Rows == 1 ? "" : "s") in the List</li>
+                @foreach (var n in c.Notes) { <li class="info">@n</li> }
+            </ul>
+            <p class="@(c.Ok ? "ok" : "problem")">@(c.Ok ? "This List works. Save the List settings to link it." : "That List has no \"Vender Name\" column, so it can't be used.")</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public VendorListLink Link { get; set; } = default!;
+
+    private sealed class Form
+    {
+        public bool UseList, UseOwnApp;
+        public string SiteUrl = "", ListName = "", ClientId = "", TenantId = "", SitesPermission = "";
+
+        public VendorListSettings ToSettings() => new()
+        {
+            UseList = UseList, UseOwnApp = UseOwnApp, SiteUrl = SiteUrl.Trim(),
+            ListName = string.IsNullOrWhiteSpace(ListName) ? "Fuel Team Vendor List" : ListName.Trim(), ClientId = ClientId.Trim(),
+            TenantId = string.IsNullOrWhiteSpace(TenantId) ? "organizations" : TenantId.Trim(),
+            SitesPermission = string.IsNullOrWhiteSpace(SitesPermission) ? "Sites.Selected" : SitesPermission,
+        };
+    }
+
+    private Form form = new();
+    private List<string> problems = [];
+    private VendorListCheck? check;
+    private bool testing;
+    private string? saved;
+
+    protected override void OnInitialized()
+    {
+        var s = Link.Settings;
+        form = new Form
+        {
+            UseList = s.UseList, UseOwnApp = s.UseOwnApp, SiteUrl = s.SiteUrl, ListName = s.ListName, ClientId = s.ClientId,
+            TenantId = s.TenantId, SitesPermission = s.SitesPermission,
+        };
+    }
+
+    /// <summary>A pasted List address also gives the List's name.</summary>
+    private void SiteChanged()
+    {
+        if (VendorListSettings.ListNameFromUrl(form.SiteUrl) is { Length: > 0 } name) form.ListName = name;
+    }
+
+    private async Task Test()
+    {
+        var s = form.ToSettings() with { UseList = true };
+        problems = s.Problems().ToList();
+        check = null;
+        saved = null;
+        if (problems.Count > 0) return;
+        testing = true;
+        try { check = await Link.TestAsync(s); }
+        finally { testing = false; }
+    }
+
+    private async Task Save()
+    {
+        var s = form.ToSettings();
+        problems = s.Problems().ToList();
+        saved = null;
+        if (problems.Count > 0) return;
+        try
+        {
+            var updated = Session.Settings.Copy();
+            updated.VendorList = s;
+            await Session.SaveSettingsAsync(updated);
+            saved = s.UseList ? "Saved. From now on, saving the vendor list also changes the Microsoft List." : "Saved. The vendor list isn't linked to a Microsoft List.";
+        }
+        catch (Exception ex) { problems = ["Couldn't save: " + ex.Message]; }
+    }
+}

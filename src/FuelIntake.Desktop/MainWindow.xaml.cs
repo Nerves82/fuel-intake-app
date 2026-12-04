@@ -75,6 +75,8 @@ public partial class MainWindow : Window
             catch (Exception ex) { StartupLog.Write("Couldn't clean up client files folders.", ex); }
         });
         services.AddSingleton<ICurrentUser>(currentUser);
+        // the Fuel Team Vendor List in Microsoft Lists (Settings → Vendors), as the person using this computer
+        services.AddSingleton<FuelIntake.Core.MicrosoftLists.IMicrosoftListConnector>(new MicrosoftListSignIn());
         services.AddSingleton<IAppLog, StartupLogWriter>();
         services.AddSingleton(BuildHostInfo(sqlLabel));
         foreach (var target in CheckTargets(dataFolder.Root))

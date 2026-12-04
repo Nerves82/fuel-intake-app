@@ -15,6 +15,12 @@ public sealed record Vendor(
     string? PressureTestFee = null,
     string? Notes = null)
 {
+    /// <summary>
+    /// The vendor's row in the Microsoft List (when the vendor list is linked to it), so a renamed vendor updates its
+    /// row instead of adding a new one. Null: not matched to a row yet (matched by name and location instead).
+    /// </summary>
+    public int? ListItemId { get; init; }
+
     /// <summary>What the dropdown shows and stores: "CN Brown - St. Johnsbury" (two CN Brown rows stay distinct).</summary>
     public string DisplayName => string.IsNullOrWhiteSpace(Location) ? Name.Trim() : $"{Name.Trim()} - {Location.Trim()}";
 

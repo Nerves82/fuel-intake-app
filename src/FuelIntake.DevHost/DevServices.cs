@@ -42,6 +42,9 @@ public static class DevServices
             services.AddSingleton<IClientStore, MemoryClientStore>();
         services.AddSingleton<IListSource, FakeLists>();
         services.AddSingleton<ICurrentUser>(new FakeUser());
+        // a pretend Fuel Team Vendor List (Settings → Vendors → Microsoft List)
+        services.AddSingleton<FuelIntake.Core.MicrosoftLists.IMicrosoftListConnector>(new FuelIntake.Core.TestData.FakeListConnector(
+            new FuelIntake.Core.TestData.FakeListClient { WriteDelay = TimeSpan.FromMilliseconds(300) }.WithSamples()));
         services.AddSingleton<IAppLog, ConsoleLog>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new HostInfo("0.0.0-dev (preview)", "Web (preview)", Environment.MachineName, contentRoot,
