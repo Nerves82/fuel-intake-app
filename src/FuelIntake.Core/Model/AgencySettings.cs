@@ -58,6 +58,12 @@ public sealed class AgencySettings
     /// <summary>The statuses staff pick for an application (Settings → Statuses), in order.</summary>
     public List<string> Statuses { get; set; } = Status.ApplicationStatuses.Defaults();
 
+    /// <summary>
+    /// The Fuel Team Vendor List in Microsoft Lists (Settings → Vendors): when it's on, saving the vendor list in the app
+    /// also adds, changes and deletes the List's rows.
+    /// </summary>
+    public MicrosoftLists.VendorListSettings VendorList { get; set; } = new();
+
     /// <summary>A copy to change and save (the lists inside are shared, so replace them rather than editing in place).</summary>
     public AgencySettings Copy() => (AgencySettings)MemberwiseClone();
 

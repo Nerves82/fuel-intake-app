@@ -803,6 +803,28 @@ Small deliberate changes from the workbook:
   reach the database" with Try again (not the folder picker, which doesn't apply). Slow loads show a hint after 4 s.
 - Applying the schema at start-up (DEV only) no longer switches the app off the database when it's asleep.
 
+
+## Vendor list linked to the Microsoft List (2026-12-04)
+
+- Steve: "add the ability [to] set the List address for the fuel vendors, just like we have done for the call log, make
+  it so editing the fuel vendors list in app also edits the Microsoft List."
+- **Settings → Vendors → Microsoft List**: site address (pasting the List's own address also fills in the List name),
+  List name (default "Fuel Team Vendor List"), sign-in options, **Test connection** (who signed in, which vendor columns
+  were found, how many rows) and **Save List settings**. Same settings and sign-in as NEKCA CRM's call log List
+  (Microsoft Graph Command Line Tools by default, or NEKCA's own app registration). Unlike the CRM, the settings are part
+  of the agency settings (shared by everyone), because anyone saving the vendor list should update the List; each person
+  signs in with their own Microsoft account once (remembered in %LOCALAPPDATA%\FuelIntake\microsoft-list-account.json,
+  tokens in the Windows credential cache) and needs edit rights on the List.
+- When linked, **Save vendor list** also changes the List: vendors added → rows added, edited → rows changed, removed →
+  rows deleted (asked first, naming them). Rows someone added in Lists that the app never had are never deleted; the
+  save says how many there are, and **Load from the List** (replaces the editor's list, like the CSV import) brings them in.
+- Matching: each vendor remembers its List row (`listItemId`), so a rename changes the same row; vendors without one (a
+  CSV import, older lists) are matched by "Name - Location". Columns are found by the names people see (the CSV import's
+  names). Fuel Offered goes as the List's choices; a value that isn't one of them is left out of the List and reported.
+  Several emails/phones go one per line. The pressure test fee goes as a number.
+- The app's save always stands. The List is checked before saving: if it can't be reached, nothing is saved until staff
+  pick Try again / Save in the app only / Cancel. If one row is refused, the others are still done and the message names it.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

@@ -59,11 +59,20 @@
     }
     else if (tab == 1)
     {
+        @if (ListLink is { } link)
+        {
+            <VendorListCard Link="link" />
+        }
         <section class="card">
             <h2>Import from the Fuel Team Vendor List</h2>
             <p class="note">In Microsoft Lists, open <strong>Fuel Team Vendor List</strong> → <strong>Export</strong> → <strong>Export to CSV</strong>,
                 then choose the downloaded file here. Columns are matched by name. Importing replaces the list below.</p>
             <InputFile OnChange="ImportCsv" accept=".csv,text/csv" />
+            @if (ListLink is { On: true })
+            {
+                <p class="note">Or read it straight from the linked List (replaces the list below; nothing is saved until you click Save vendor list).</p>
+                <div class="actions"><button class="secondary" disabled="@listBusy" @onclick="LoadFromList">@(listBusy ? "Working… (a Microsoft sign-in may open)" : "Load from the List")</button></div>
+            }
             @if (importWarnings.Count > 0)
             {
                 <ul class="warnings">@foreach (var w in importWarnings) { <li>@w</li> }</ul>
@@ -108,10 +117,34 @@
                     }
                 </tbody>
             </table>
+            @if (confirmDeletes is { } plan)
+            {
+                <div class="pending">
+                    <p><strong>Saving also deletes @plan.Deletes.Count row@(plan.Deletes.Count == 1 ? "" : "s") from the Microsoft List:</strong>
+                        @string.Join(", ", plan.Deletes.Select(d => d.Name)).</p>
+                    <p class="note">The List will also get: @plan.Summary().</p>
+                    <div class="actions">
+                        <button class="danger" disabled="@listBusy" @onclick="() => SaveVendors(confirmed: true)">Save and delete from the List</button>
+                        <button class="secondary" disabled="@listBusy" @onclick="() => confirmDeletes = null">Cancel</button>
+                    </div>
+                </div>
+            }
+            else if (listUnreachable is not null)
+            {
+                <div class="pending">
+                    <p class="problem">Couldn't reach the Microsoft List: @listUnreachable</p>
+                    <div class="actions">
+                        <button disabled="@listBusy" @onclick="() => SaveVendors(confirmed: true)">Try again</button>
+                        <button class="secondary" disabled="@listBusy" @onclick="SaveVendorsAppOnly">Save in the app only</button>
+                        <button class="secondary" disabled="@listBusy" @onclick="() => listUnreachable = null">Cancel</button>
+                    </div>
+                </div>
+            }
             <div class="actions">
                 <button class="secondary" @onclick="() => vendors.Add(new VendorRow { Expanded = true })">+ Add vendor</button>
                 <span class="spacer"></span>
-                <button @onclick="SaveVendors">Save vendor list</button>
+                @if (ListLink is { On: true }) { <span class="note">Also changes the Microsoft List</span> }
+                <button disabled="@listBusy" @onclick="() => SaveVendors()">@(listBusy ? "Saving…" : "Save vendor list")</button>
             </div>
         </section>
     }
@@ -470,12 +503,76 @@
         catch (Exception ex) { Say("Couldn't read that file: " + ex.Message, true); }
     }
 
-    private async Task SaveVendors()
+    /// <summary>Only there when the host can sign in to Microsoft Lists (the desktop app; a pretend List in the preview).</summary>
+    private VendorListLink? listLink;
+    private VendorListLink? ListLink => listLink ??=
+        Services.GetService(typeof(FuelIntake.Core.MicrosoftLists.IMicrosoftListConnector)) is FuelIntake.Core.MicrosoftLists.IMicrosoftListConnector c
+            ? new VendorListLink(Session, c) : null;
+    private bool listBusy;
+    private FuelIntake.Core.MicrosoftLists.VendorListPlan? confirmDeletes;
+    private string? listUnreachable;
+
+    private List<Vendor>? VendorsToSave()
     {
         var dupes = vendors.Where(v => !string.IsNullOrWhiteSpace(v.Name)).Select(v => v.ToModel().DisplayName)
             .GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-        if (dupes.Count > 0) { Say("Two vendors have the same name and location: " + string.Join(", ", dupes), true); return; }
-        await Run(() => Session.SaveVendorsAsync(vendors.Where(v => !string.IsNullOrWhiteSpace(v.Name)).Select(v => v.ToModel())), "Vendor list saved.");
+        if (dupes.Count > 0) { Say("Two vendors have the same name and location: " + string.Join(", ", dupes), true); return null; }
+        return vendors.Where(v => !string.IsNullOrWhiteSpace(v.Name)).Select(v => v.ToModel()).ToList();
+    }
+
+    /// <summary>
+    /// Saves the vendor list; when it's linked to the Microsoft List, the List gets the same changes. Rows to delete from
+    /// the List are confirmed first, and if the List can't be reached nothing is saved until the user picks what to do.
+    /// </summary>
+    private async Task SaveVendors(bool confirmed = false)
+    {
+        if (VendorsToSave() is not { } next) return;
+        confirmDeletes = null;
+        listUnreachable = null;
+        if (ListLink is not { On: true } link)
+        {
+            await Run(() => Session.SaveVendorsAsync(next), "Vendor list saved.");
+            return;
+        }
+        listBusy = true;
+        try
+        {
+            if (!confirmed)
+            {
+                var plan = await link.PreviewAsync(next);
+                if (plan.Deletes.Count > 0) { confirmDeletes = plan; return; }
+            }
+            var said = await link.SaveAsync(next);
+            Say(said, said.Contains("wasn't changed") || said.Contains("couldn't be saved"));
+            vendors = Session.Vendors.Vendors.Select(VendorRow.From).ToList(); // now knowing their List rows
+        }
+        catch (FuelIntake.Core.MicrosoftLists.ListException ex) { listUnreachable = ex.Message; }
+        catch (Exception ex) { Say("Couldn't save: " + ex.Message, true); }
+        finally { listBusy = false; }
+    }
+
+    private async Task SaveVendorsAppOnly()
+    {
+        listUnreachable = null;
+        if (VendorsToSave() is not { } next) return;
+        await Run(() => Session.SaveVendorsAsync(next),
+            "Vendor list saved in the app only. Save again once the List can be reached to send the additions and changes; any vendors you removed need deleting in Lists by hand.");
+    }
+
+    private async Task LoadFromList()
+    {
+        if (ListLink is not { } link) return;
+        listBusy = true;
+        try
+        {
+            var loaded = await link.LoadAsync();
+            if (loaded.Count == 0) { Say("The List has no vendor rows.", true); return; }
+            importWarnings = [];
+            vendors = loaded.Select(VendorRow.From).ToList();
+            Say($"Read {vendors.Count} vendors from the Microsoft List. Check them, then click Save vendor list.");
+        }
+        catch (FuelIntake.Core.MicrosoftLists.ListException ex) { Say("Couldn't read the Microsoft List: " + ex.Message, true); }
+        finally { listBusy = false; }
     }
 
     private async Task SaveSettings()
@@ -699,6 +796,8 @@
         public string? EmergencyTripFee { get; set; }
         public string? PressureTestFee { get; set; }
         public string? Notes { get; set; }
+        /// <summary>The vendor's row in the Microsoft List, kept through edits so a rename changes that row.</summary>
+        public int? ListItemId { get; set; }
         public bool Expanded { get; set; }
         public bool IsFuel => ToModel().OffersFuel;
         public bool IsElectric => ToModel().OffersElectric;
@@ -708,10 +807,10 @@
         {
             Name = v.Name, Location = v.Location, ContactEmails = Vendor.JoinLines(v.ContactEmails),
             ContactPhones = Vendor.JoinLines(v.ContactPhones), FuelOffered = v.FuelOffered, MinimumDelivery = v.MinimumDelivery,
-            EmergencyTripFee = v.EmergencyTripFee, PressureTestFee = v.PressureTestFee, Notes = v.Notes,
+            EmergencyTripFee = v.EmergencyTripFee, PressureTestFee = v.PressureTestFee, Notes = v.Notes, ListItemId = v.ListItemId,
         };
 
         public Vendor ToModel() => new((Name ?? "").Trim(), Blank(Location), Blank(ContactEmails), Blank(ContactPhones), Blank(FuelOffered),
-            Blank(MinimumDelivery), Blank(EmergencyTripFee), Blank(PressureTestFee), Blank(Notes));
+            Blank(MinimumDelivery), Blank(EmergencyTripFee), Blank(PressureTestFee), Blank(Notes)) { ListItemId = ListItemId };
     }
 }
