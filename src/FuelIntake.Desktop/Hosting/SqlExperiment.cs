@@ -32,7 +32,12 @@ internal static class SqlExperiment
             SignIn.UseRemembered(Path.Combine(StartupLog.AppDataFolder, "signin-account.json"), m => StartupLog.Write("Database " + m));
 
             if (settings.ApplySchema)
-                Task.Run(() => SqlSchema.ApplyAsync(settings.ConnectionString)).GetAwaiter().GetResult();
+            {
+                // a sleeping database shouldn't switch the app off the database: the screens wait for it to wake,
+                // and the schema is applied at the next start
+                try { Task.Run(() => SqlSchema.ApplyAsync(settings.ConnectionString)).GetAwaiter().GetResult(); }
+                catch (StorageUnavailableException ex) { StartupLog.Write("Database schema not checked this time (the database isn't available yet)", ex); }
+            }
             var ssns = Task.Run(() => settings.SsnProtectorAsync()).GetAwaiter().GetResult();
             var kind = settings.Kind;
             void Log(string m) => StartupLog.Write("Database " + m);

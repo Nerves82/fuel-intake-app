@@ -499,3 +499,9 @@ ul.issues .rule-help { margin-left: 6px; }
 .waiting-signed li { padding: .4rem 0; border-top: 1px solid var(--line, #ddd); display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .waiting-signed .sign-check { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .waiting-signed .sign-check p { margin: 0; }
+/* the database waking up: what's happening and when the next try is */
+.storage-wait { display: flex; gap: .9rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid #b9cfe6; background: #f2f7fc; border-radius: 8px; margin: .75rem 0; }
+.storage-wait p { margin: .3rem 0 0; }
+.storage-wait .spinner { width: 22px; height: 22px; flex: none; margin-top: 2px; border-radius: 50%; border: 3px solid #b9cfe6; border-top-color: #2b6cb0; animation: storage-spin 0.9s linear infinite; }
+@keyframes storage-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .storage-wait .spinner { animation: none; } }

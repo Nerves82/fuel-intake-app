@@ -51,8 +51,7 @@ public sealed class SqlListSource(string connectionString, ICurrentUser? user = 
     public async Task<IReadOnlySet<string>> ExistingAsync(CancellationToken ct = default)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await SqlConnections.OpenAsync(connectionString, ct);
         await using var cmd = new SqlCommand("SELECT Name FROM crm.AppDocument WHERE App = @app", conn);
         cmd.Parameters.AddWithValue("@app", App);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -62,8 +61,7 @@ public sealed class SqlListSource(string connectionString, ICurrentUser? user = 
 
     private async Task<T?> ReadAsync<T>(string name, CancellationToken ct)
     {
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await SqlConnections.OpenAsync(connectionString, ct);
         await using var cmd = new SqlCommand("SELECT Json FROM crm.AppDocument WHERE App = @app AND Name = @name", conn);
         cmd.Parameters.AddWithValue("@app", App);
         cmd.Parameters.AddWithValue("@name", name);
@@ -74,8 +72,7 @@ public sealed class SqlListSource(string connectionString, ICurrentUser? user = 
 
     private async Task WriteAsync<T>(string name, T value, CancellationToken ct)
     {
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await SqlConnections.OpenAsync(connectionString, ct);
         await using var cmd = new SqlCommand("""
             UPDATE crm.AppDocument SET Json = @json, UpdatedAt = SYSDATETIMEOFFSET(), UpdatedBy = @who WHERE App = @app AND Name = @name;
             IF @@ROWCOUNT = 0 INSERT crm.AppDocument (App, Name, Json, UpdatedBy) VALUES (@app, @name, @json, @who);

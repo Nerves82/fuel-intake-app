@@ -19,8 +19,7 @@ public static partial class SqlSchema
     /// <summary>Runs the scripts the database hasn't had yet. Returns how many ran.</summary>
     public static async Task<int> ApplyAsync(string connectionString, CancellationToken ct = default)
     {
-        await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(ct);
+        await using var conn = await SqlConnections.OpenAsync(connectionString, ct);
         var applied = new HashSet<int>();
         await using (var cmd = new SqlCommand("IF OBJECT_ID('crm.SchemaVersion') IS NOT NULL SELECT Version FROM crm.SchemaVersion", conn))
         await using (var reader = await cmd.ExecuteReaderAsync(ct))
