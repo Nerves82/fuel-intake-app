@@ -28,6 +28,16 @@ public sealed class PdfSharpMerger : IPdfMerger
         return ms.ToArray();
     }
 
+    public Task<int> PageCountAsync(byte[] pdf, CancellationToken ct = default)
+    {
+        try
+        {
+            using var doc = PdfReader.Open(new MemoryStream(pdf), PdfDocumentOpenMode.Import);
+            return Task.FromResult(doc.PageCount);
+        }
+        catch (Exception ex) { throw new PdfMergeException("The PDF", Reason(ex)); }
+    }
+
     private static string Reason(Exception ex) =>
         ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("encrypt", StringComparison.OrdinalIgnoreCase)
             ? "it's password-protected"

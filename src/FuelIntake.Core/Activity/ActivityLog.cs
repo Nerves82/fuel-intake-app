@@ -26,7 +26,7 @@ public static partial class ActivityLog
 
     /// <summary>Paths that are bookkeeping, not client data.</summary>
     // notes are logged explicitly by AddNote/DeleteNote, not by the field diff
-    private static readonly string[] Ignored = ["activity", "notes", "createdBy", "createdAt", "formatVersion", "staff.staffSnapshot"];
+    private static readonly string[] Ignored = ["activity", "notes", "signatures", "createdBy", "createdAt", "formatVersion", "staff.staffSnapshot"];
 
     /// <summary>The record as JSON without its history, used as the "before" snapshot.</summary>
     public static string Snapshot(IntakeRecord r)

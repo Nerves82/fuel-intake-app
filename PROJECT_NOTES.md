@@ -749,6 +749,24 @@ Small deliberate changes from the workbook:
   place with "Try again" and writes it to the app log (`IAppLog`, desktop: the daily log in
   %LOCALAPPDATA%\FuelIntake\logs). The "Open <file>" links after saving were unguarded; now they show a message.
 
+## Signed copies replace unsigned PDFs (2026-12-04)
+
+- Steve: clients sign many printed pages, which voids the unsigned PDFs, so clients end up with signed and unsigned
+  packs. Decisions: the client signs Intake pages 1–2, the Application, the Income/Expense Worksheet and the 201SF,
+  **not** ACCESS, the Fuel Order or the Pledge (`Signing.NeedsSignature`); signed scans usually come back a whole packet
+  at a time; unsigned copies can simply be deleted (the app can print them again).
+- Print tab → **Forms to sign**: **Save the forms to sign** saves the Intake Form Package and the Application Forms
+  Pack (+ the 201SF when the client has the 201SF tab) as separate PDFs (the GoEngage upload packets expect them
+  apart) and opens them to print. Any saved PDF with forms to sign is recorded in `IntakeRecord.Signatures` (file,
+  forms, pages, printed by/at) and shows **waiting for signatures** (here and in Client documents).
+- **Add the signed copy…** on a waiting PDF: pick the scan; the page count is compared with what was printed (more:
+  "blank backs?", fewer: "missing a page?", with "Use it anyway"). The scan then takes the PDF's place under the same
+  name (so the GoEngage packets use it), the unsigned version is gone, the history says "Added a signed copy", and the
+  document shows **signed**. Saving over a signed copy is refused. Upload to GoEngage warns while copies are missing.
+- `Signatures` is bookkeeping: not a field change in the history, not a compliance field. `IPdfMerger.PageCountAsync`.
+- Next (agreed): page codes on every printed page so a mixed or single-form signed scan can be sorted page by page;
+  the consent forms (NEKCA Consent, Partners Release, 3SquaresVT, Statement of Understanding) once Steve sends the PDFs.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

@@ -43,4 +43,13 @@ public class PdfSharpMergerTests
             new PdfSharpMerger().MergeAsync([new("good.pdf", null, Pdf(1)), new("photo.pdf", null, [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])]));
         Assert.Equal("photo.pdf", ex.Part);
     }
+
+    [Fact]
+    public async Task CountsPages_AndSaysWhenItCantRead()
+    {
+        var merger = new PdfSharpMerger();
+        Assert.Equal(3, await merger.PageCountAsync(Pdf(3)));
+        Assert.Equal(1, await merger.PageCountAsync(Pdf(1)));
+        await Assert.ThrowsAsync<PdfMergeException>(() => merger.PageCountAsync("not a pdf"u8.ToArray()));
+    }
 }
