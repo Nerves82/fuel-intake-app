@@ -52,4 +52,14 @@ public class PdfSharpMergerTests
         Assert.Equal(1, await merger.PageCountAsync(Pdf(1)));
         await Assert.ThrowsAsync<PdfMergeException>(() => merger.PageCountAsync("not a pdf"u8.ToArray()));
     }
+
+    [Fact]
+    public async Task ComposesPagesFromTwoPdfs_InTheOrderGiven()
+    {
+        var merger = new PdfSharpMerger();
+        var unsigned = Pdf(4); var scan = Pdf(2);
+        var pdf = await merger.ComposeAsync([unsigned, scan], [(1, 1), (0, 1), (1, 0), (0, 3)]);
+        Assert.Equal(4, Pages(pdf));
+        await Assert.ThrowsAsync<PdfMergeException>(() => merger.ComposeAsync([unsigned, "nope"u8.ToArray()], [(0, 0)]));
+    }
 }

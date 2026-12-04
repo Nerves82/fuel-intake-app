@@ -499,3 +499,14 @@ ul.issues .rule-help { margin-left: 6px; }
 .waiting-signed li { padding: .4rem 0; border-top: 1px solid var(--line, #ddd); display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .waiting-signed .sign-check { flex-basis: 100%; display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .waiting-signed .sign-check p { margin: 0; }
+/* Print tab: checking where each page of a signed scan goes */
+.sign-review { border: 1px solid var(--line, #ccd); border-radius: 8px; padding: .75rem; margin: .75rem 0; }
+.sign-review h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.sign-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: .6rem; }
+.sign-page { display: flex; gap: .6rem; align-items: flex-start; padding: .4rem; border-radius: 6px; border: 1px solid var(--line, #ddd); }
+.sign-page.placed { border-color: #8fc79a; background: #f3faf4; }
+.sign-page.left { border-color: #e6c34a; background: #fffaf0; }
+.sign-page.blank { opacity: .65; }
+.sign-page img { width: 90px; height: auto; border: 1px solid #ccc; background: #fff; flex: none; }
+.sign-page-info { display: flex; flex-direction: column; gap: .3rem; min-width: 0; flex: 1; }
+.sign-page-info select { max-width: 100%; }

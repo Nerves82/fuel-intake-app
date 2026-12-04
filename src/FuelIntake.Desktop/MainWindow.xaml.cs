@@ -58,6 +58,10 @@ public partial class MainWindow : Window
         var clientFiles = LocalClientFilesFolders.Create(Dispatcher, StartupLog.AppDataFolder);
         services.AddSingleton<FuelIntake.Core.Documents.IClientFilesFolders>(clientFiles);
         services.AddSingleton<ClientFiles>();
+        services.AddSingleton<FuelIntake.Core.Import.IPdfPageImages, WindowsPdfPageImages>();
+        var printFiles = new LocalPrintFiles(StartupLog.AppDataFolder);
+        printFiles.Clear();
+        services.AddSingleton<FuelIntake.Core.Hosting.IPrintFiles>(printFiles);
         // GoEngage upload copies someone forgot to delete on an earlier day; client files folders unused for days
         _ = Task.Run(async () =>
         {
