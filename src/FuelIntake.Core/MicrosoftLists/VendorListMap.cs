@@ -35,6 +35,11 @@ public sealed partial class VendorListMap
     private static readonly HashSet<VendorField> Fees = [VendorField.EmergencyTripFee, VendorField.PressureTestFee];
 
     private readonly Dictionary<VendorField, ListColumn> columns = [];
+    /// <summary>
+    /// SharePoint's own Title column (every List has one), when the vendor name isn't already going there: the name is
+    /// written to it too, since Title is what Lists shows as the row's name.
+    /// </summary>
+    private readonly ListColumn? title;
 
     /// <summary>Columns the List doesn't have (by the name people see); without "Vender Name" nothing works.</summary>
     public IReadOnlyList<string> Missing { get; }
@@ -53,6 +58,9 @@ public sealed partial class VendorListMap
                 ?? names.Select(n => Best(listColumns.Where(c => Same(c.Name, n)))).FirstOrDefault(c => c is not null);
             if (match is not null) columns[field] = match;
         }
+        if (listColumns.FirstOrDefault(c => c.Name == "Title" && !c.ReadOnly && c.Type is ListColumnType.Text or ListColumnType.Note) is { } t
+            && columns.Values.All(c => c.Name != "Title"))
+            title = t;
         Missing = ColumnNames.Where(kv => !columns.ContainsKey(kv.Key)).Select(kv => kv.Value[0]).ToList();
         Found = ColumnNames.Where(kv => columns.ContainsKey(kv.Key)).Select(kv => kv.Value[0]).ToList();
     }
@@ -64,9 +72,33 @@ public sealed partial class VendorListMap
         .ThenBy(c => c.Name.StartsWith("LinkTitle", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
         .FirstOrDefault();
 
+    /// <summary>Where the vendor name is written, for messages: "Vender Name (Title)".</summary>
+    public string NameColumn => string.Join(" and ",
+        new[] { Column(VendorField.Name), title }.OfType<ListColumn>().Select(c => $"\"{c.DisplayName}\" ({c.Name})").Distinct());
+
     public ListColumn? Column(VendorField f) => columns.GetValueOrDefault(f);
 
     /// <summary>Notes on columns worth knowing about (names only, no data).</summary>
+    /// <summary>Which List column each vendor detail goes in, for Test connection: "Vender Name → Title (single line of text)".</summary>
+    public IEnumerable<string> Mapping()
+    {
+        foreach (var (field, col) in columns)
+            yield return $"{ColumnNames[field][0]} → {col.DisplayName} ({col.Name}, {Kind(col)}{(col.ReadOnly ? ", read-only" : "")})";
+        if (title is not null) yield return $"Vender Name also → {title.DisplayName} (Title, {Kind(title)})";
+    }
+
+    private static string Kind(ListColumn c) => c.Type switch
+    {
+        ListColumnType.Text => "single line of text",
+        ListColumnType.Note => "multiple lines of text",
+        ListColumnType.Choice => c.Multi ? "choices, several allowed" : "choice",
+        ListColumnType.Number => "number",
+        ListColumnType.Boolean => "yes/no",
+        ListColumnType.DateTime => "date",
+        ListColumnType.Person => "person",
+        _ => "a kind the app can't write (lookup, calculated…)",
+    };
+
     public IEnumerable<string> Notes()
     {
         foreach (var (field, col) in columns)
@@ -86,7 +118,7 @@ public sealed partial class VendorListMap
     public Vendor? ToVendor(ListItem item)
     {
         string? Get(VendorField f) => columns.TryGetValue(f, out var c) ? Read(f, c, item[c.Name]) : null;
-        var name = Get(VendorField.Name);
+        var name = Get(VendorField.Name) ?? (title is not null && item[title.Name] is string t && t.Trim().Length > 0 ? t.Trim() : null);
         if (name is null) return null;
         return new Vendor(name, Get(VendorField.Location), Get(VendorField.ContactEmails), Get(VendorField.ContactPhones),
             Get(VendorField.FuelOffered), Get(VendorField.MinimumDelivery), Get(VendorField.EmergencyTripFee),
@@ -161,8 +193,14 @@ public sealed partial class VendorListMap
                     break;
             }
         }
+        if (title is not null && Value(v, VendorField.Name) is { } name) fields[title.Name] = name.Length > 255 ? name[..255] : name;
         return fields;
     }
+
+    /// <summary>The row's name as the List keeps it (the vendor name column, else Title), to check a save took.</summary>
+    public string? NameOf(ListItem row) =>
+        (columns.TryGetValue(VendorField.Name, out var c) ? row[c.Name] as string : null) is { Length: > 0 } n ? n.Trim()
+        : title is not null && row[title.Name] is string t && t.Trim().Length > 0 ? t.Trim() : null;
 
     /// <summary>True when the List row already says what the app's vendor says (ignoring how lists are separated, "$" and so on).</summary>
     public bool SameAs(Vendor app, Vendor row) =>

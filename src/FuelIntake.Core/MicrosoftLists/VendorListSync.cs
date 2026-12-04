@@ -122,6 +122,22 @@ public static class VendorListSync
             try { await list.DeleteItemAsync(d.Id, ct); }
             catch (ListException ex) { failed.Add($"{d.Name} (delete): {ex.Message}"); }
 
+        // check the names stuck: a List can take a row and quietly drop a value it won't keep
+        var written = plan.Updates.Select(u => (Id: (int?)u.Id, u.Vendor)).Concat(plan.Creates.Select(v => (Id: ids.TryGetValue(v.DisplayName, out var i) ? (int?)i : null, Vendor: v)))
+            .Where(x => x.Id is not null).ToList();
+        if (written.Count > 0)
+        {
+            try
+            {
+                var rows = (await list.GetItemsAsync(ct)).ToDictionary(r => r.Id);
+                foreach (var (id, v) in written)
+                    if (rows.TryGetValue(id!.Value, out var row) && !string.Equals(map.NameOf(row), v.Name.Trim(), StringComparison.Ordinal))
+                        failed.Add($"{v.DisplayName}: the List took the row but didn't keep the vendor name (sent to {map.NameColumn}). " +
+                            "Settings → Vendors → Test connection shows which column each detail goes in.");
+            }
+            catch (ListException) { /* couldn't check; the writes themselves went through */ }
+        }
+
         var changed = false;
         var withIds = next.Select(v =>
         {
@@ -144,6 +160,9 @@ public static class VendorListSync
 /// <summary>What "Test connection" found: who signed in, which vendor columns the List has, and how many rows.</summary>
 public sealed record VendorListCheck(string? SignedInAs, IReadOnlyList<string> Found, IReadOnlyList<string> Missing, int Rows, IReadOnlyList<string> Notes, string? Problem)
 {
+    /// <summary>Which List column each vendor detail goes in.</summary>
+    public IReadOnlyList<string> Mapping { get; init; } = [];
+
     public bool Ok => Problem is null && !Missing.Contains(VendorListMap.ColumnNames[VendorField.Name][0]);
 
     /// <summary>Signs in, reads the List's columns and counts its rows. Never throws.</summary>
@@ -156,7 +175,7 @@ public sealed record VendorListCheck(string? SignedInAs, IReadOnlyList<string> F
             me = email is null ? name : $"{name} ({email})";
             var map = new VendorListMap(await list.GetColumnsAsync(ct));
             var rows = (await list.GetItemsAsync(ct)).Count;
-            return new VendorListCheck(me, map.Found, map.Missing, rows, map.Notes().ToList(), null);
+            return new VendorListCheck(me, map.Found, map.Missing, rows, map.Notes().ToList(), null) { Mapping = map.Mapping().ToList() };
         }
         catch (ListException ex) { return new VendorListCheck(me, [], [], 0, [], ex.Message); }
     }
