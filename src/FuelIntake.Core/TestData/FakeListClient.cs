@@ -16,6 +16,9 @@ public sealed class FakeListClient : IListClient
 
     public List<ListColumn> Columns { get; } =
     [
+        // SharePoint's read-only copies of the Title column carry its display name too
+        new("LinkTitleNoMenu", "Vender Name", ListColumnType.Other, [], ReadOnly: true),
+        new("LinkTitle", "Vender Name", ListColumnType.Other, [], ReadOnly: true),
         new("Title", "Vender Name", ListColumnType.Text),
         new("Location", "Location", ListColumnType.Text),
         new("ContactEmails", "Contact Emails", ListColumnType.Note),
