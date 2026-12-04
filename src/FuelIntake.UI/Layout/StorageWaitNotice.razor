@@ -1,0 +1,21 @@
+@* What staff see while the database wakes up (or can't be reached for a moment): why, and when the next try is. *@
+@if (Wait is { Problem: { } problem } w)
+{
+    <div class="storage-wait" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+            <strong>@(problem.Reason == FuelIntake.Core.Storage.UnavailableReason.WakingUp ? "Waking up the database…" : "Can't reach the database…")</strong>
+            <p>@problem.Message Nothing needs closing: the app keeps trying by itself.</p>
+            <p class="note small">
+                Trying again in @w.SecondsToNextTry s (tried @w.Attempts time@(w.Attempts == 1 ? "" : "s"), waiting @Elapsed(w.WaitingFor)).
+                <button class="link" @onclick="w.TryNow">Try now</button>
+            </p>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public FuelIntake.UI.Services.StorageWait? Wait { get; set; }
+
+    private static string Elapsed(TimeSpan t) => t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes} min {t.Seconds} s" : $"{(int)t.TotalSeconds} s";
+}

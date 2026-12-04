@@ -3,7 +3,23 @@
 @inject IntakeSession Session
 @inject Microsoft.JSInterop.IJSRuntime JS
 
-@if (loadError is not null)
+@if (startWait?.Waiting == true)
+{
+    <main class="page narrow">
+        <h1>Starting…</h1>
+        <StorageWaitNotice Wait="startWait" />
+    </main>
+}
+else if (loadError is not null && databaseError)
+{
+    <main class="page narrow">
+        <h1>Couldn't reach the database</h1>
+        <p class="problem">@loadError</p>
+        <p class="note">Check this computer's internet connection, then <button class="link" @onclick="Retry">try again</button>.
+            If it keeps happening, the database itself may be down: tell Steve.</p>
+    </main>
+}
+else if (loadError is not null)
 {
     <main class="page narrow">
         <h1>Couldn't start</h1>
@@ -14,7 +30,13 @@
 }
 else if (!ready)
 {
-    <main class="page"><p class="note">Loading…</p></main>
+    <main class="page">
+        <p class="note">Loading…</p>
+        @if (slow)
+        {
+            <p class="note small">Still loading: if nobody has used the database for a while it can take up to a minute to wake up.</p>
+        }
+    </main>
 }
 else if (Session.Screen == Screen.Check)
 {
@@ -103,10 +125,27 @@ else
         await Retry();
     }
 
+    private FuelIntake.UI.Services.StorageWait? startWait;
+    private bool databaseError, slow;
+
+    /// <summary>
+    /// Loads the lists. If the database is asleep or can't be reached for a moment, waits and tries again by itself
+    /// (the screen says what's happening), so nobody has to close and reopen the app.
+    /// </summary>
     private async Task Retry()
     {
-        try { await Session.InitializeAsync(); loadError = null; }
-        catch (Exception ex) { loadError = "The staff, vendor or settings lists couldn't be read: " + ex.Message; }
+        loadError = null; databaseError = false; ready = false; slow = false;
+        startWait?.Dispose();
+        startWait = new FuelIntake.UI.Services.StorageWait(() => _ = InvokeAsync(StateHasChanged));
+        _ = Task.Delay(TimeSpan.FromSeconds(4)).ContinueWith(_ => { slow = true; return InvokeAsync(StateHasChanged); });
+        var error = await startWait.RunAsync(() => Session.InitializeAsync());
+        if (error is null) loadError = null;
+        else if (FuelIntake.Core.Storage.StorageRetry.Find(error) is { } unavailable)
+        {
+            databaseError = true;
+            loadError = $"{unavailable.Message} It still isn't available after {(int)FuelIntake.Core.Storage.StorageRetry.GiveUpAfter.TotalMinutes} minutes of trying.";
+        }
+        else loadError = "The staff, vendor or settings lists couldn't be read: " + error.Message;
         ready = true;
     }
 
@@ -114,6 +153,7 @@ else
 
     public void Dispose()
     {
+        startWait?.Dispose();
         Session.StateChanged -= OnState;
     }
 }

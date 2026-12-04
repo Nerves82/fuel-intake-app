@@ -789,6 +789,20 @@ Small deliberate changes from the workbook:
   the rest kept) under the same name; partly signed PDFs show what's still to come; fully signed ones show **signed**.
   The whole-packet path from #74 stays (**Whole signed packet…**).
 
+## Waiting for the database to wake up (2026-12-04)
+
+- Steve: when the app starts and the database isn't ready, wait and retry without closing and reopening, and tell
+  staff what's happening. (Azure SQL serverless pauses when idle; the first connection fails with 40613 until it
+  has resumed, usually under a minute.)
+- Every database connection opens through `SqlConnections.OpenAsync`: "waking up" errors (40613 and Azure's other
+  retry-later numbers) and network ones (timeouts, server not found, refused/dropped) become Core's
+  `StorageUnavailableException` (`WakingUp` / `Unreachable`), with a plain message; other SQL errors stay as they are.
+- `StorageWait` (UI) runs a load and, while the database is unavailable, retries by itself (5, 5, 10, 10, 15, 15,
+  then every 30 s; gives up after 5 min) with a countdown, a spinner and **Try now** (`StorageWaitNotice`). Used at
+  start-up (the lists) and for the client list (the database can pause during the day too). Giving up shows "Couldn't
+  reach the database" with Try again (not the folder picker, which doesn't apply). Slow loads show a hint after 4 s.
+- Applying the schema at start-up (DEV only) no longer switches the app off the database when it's asleep.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

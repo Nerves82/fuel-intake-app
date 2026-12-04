@@ -510,3 +510,9 @@ ul.issues .rule-help { margin-left: 6px; }
 .sign-page img { width: 90px; height: auto; border: 1px solid #ccc; background: #fff; flex: none; }
 .sign-page-info { display: flex; flex-direction: column; gap: .3rem; min-width: 0; flex: 1; }
 .sign-page-info select { max-width: 100%; }
+/* the database waking up: what's happening and when the next try is */
+.storage-wait { display: flex; gap: .9rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid #b9cfe6; background: #f2f7fc; border-radius: 8px; margin: .75rem 0; }
+.storage-wait p { margin: .3rem 0 0; }
+.storage-wait .spinner { width: 22px; height: 22px; flex: none; margin-top: 2px; border-radius: 50%; border: 3px solid #b9cfe6; border-top-color: #2b6cb0; animation: storage-spin 0.9s linear infinite; }
+@keyframes storage-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .storage-wait .spinner { animation: none; } }

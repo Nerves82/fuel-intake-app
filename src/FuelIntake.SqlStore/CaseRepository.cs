@@ -23,9 +23,7 @@ public sealed class CaseRepository(string connectionString, ISsnProtector ssns, 
 
     public async Task<SqlConnection> OpenAsync(CancellationToken ct)
     {
-        var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(ct);
-        return conn;
+        return await SqlConnections.OpenAsync(connectionString, ct);
     }
 
     public async Task<SqlTransaction> BeginAsync(SqlConnection conn, CancellationToken ct) =>
