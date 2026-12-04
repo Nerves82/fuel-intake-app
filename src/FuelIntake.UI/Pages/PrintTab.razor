@@ -298,7 +298,7 @@
 </section>
 
 @code {
-    private int packIndex = 2; // Application Forms Pack
+    private int packIndex = PacketCatalog.Packs.ToList().IndexOf(PacketCatalog.DefaultPack); // Application Forms Pack
     private HashSet<FormId> selected = [];
     private string fileName = "";
     private bool openAfter = true, busy, isError, previewing, scrollToPreview;
@@ -801,7 +801,6 @@
     private void Toggle(FormId f, bool on)
     {
         // the name follows the selection while it's one the tab made: one form is named after it ("…_fuel_order_…"),
-        // a custom selection says "staff_only" while it has a staff-only form (never copied for GoEngage);
         // a name staff typed is kept
         var autoNamed = PacketCatalog.AutoNamePatterns.Any(p => fileName == Name(p));
         if (on) selected.Add(f); else selected.Remove(f);

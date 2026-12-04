@@ -24,7 +24,7 @@ public class GoEngageUploadsTests
         // every staff-only packet the Print tab saves is recognised by its name
         foreach (var pack in PacketCatalog.Packs)
             Assert.Equal(pack.StaffOnly, GoEngageUploads.IsStaffOnly(File(pack.FileNamePattern)));
-        Assert.True(GoEngageUploads.IsStaffOnly(File(PacketCatalog.CustomPattern([FormId.IntakePage1, FormId.GoEngageData]))));
+        Assert.True(GoEngageUploads.IsStaffOnly(File(PacketCatalog.CustomStaffOnlyFileNamePattern))); // older PDFs with the dropped forms
         Assert.False(GoEngageUploads.IsStaffOnly(File(PacketCatalog.CustomPattern([FormId.IntakePage1, FormId.FuelOrder]))));
         Assert.True(GoEngageUploads.IsStaffOnly("Sampleton GoEngage Data.pdf"));
 

@@ -135,3 +135,82 @@ table.sf-more td { border: 0.75pt solid #000; padding: 6pt 4pt; height: 14pt; }
 .esf-notes > div { margin-left: 0.5in; }
 .esf-big { font-size: 13pt; }
 .esf-rev { position: absolute; right: 0.4in; bottom: 0.1in; }
+
+/* Consent forms (redrawn from the office's paper copies): NEKCA consent, Community Partners release,
+   3SquaresVT release, Statement of Understanding (204NST). Filled values are blue monospace like the other forms. */
+.sheet.cf { font-size: 10.5pt; padding: 0.6in 0.75in; line-height: 1.3; }
+.cf p { margin: 0 0 0.14in; }
+.cf .ital { font-style: italic; }
+.cf-title { text-align: center; font-weight: 700; font-size: 12pt; margin: 0.35in 0 0.3in; }
+.cf-title.ital { font-style: italic; }
+.cf-fill { display: inline-flex; flex-direction: column; justify-content: flex-end; border-bottom: 0.75pt solid #000; min-height: 0.26in;
+           font-family: "Courier New", Courier, monospace; font-weight: 700; font-size: 10pt; color: #0b2f6b; position: relative;
+           padding: 0 4px; box-sizing: border-box; white-space: nowrap; }
+.cf-fill.grow { flex: 1; min-width: 0; }
+.cf-under { position: absolute; top: 100%; left: 0; padding-top: 2px; font-family: Arial, Helvetica, sans-serif; font-weight: 400;
+            font-size: 9pt; color: #000; white-space: nowrap; }
+.cf-inline { display: inline-block; min-width: 2.6in; border-bottom: 0.75pt solid #000; font-family: "Courier New", Courier, monospace;
+             font-weight: 700; color: #0b2f6b; padding: 0 4px; text-align: center; }
+.cf-line-row { display: flex; align-items: flex-end; gap: 0.08in; margin: 0.15in 0 0.42in; }
+.cf-sig3 { display: grid; grid-template-columns: 2.6in 1.4in 1.7in; justify-content: space-between; margin: 0.22in 0 0.42in; }
+.cf-h { font-weight: 700; margin-top: 0.16in; }
+
+.cf-letterhead { display: flex; align-items: center; gap: 0.2in; }
+.cf-org-name { font-family: "Times New Roman", Times, serif; font-weight: 700; font-size: 13pt; }
+.cf-org-motto { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 10pt; }
+.cf-nekca-top { display: grid; grid-template-columns: 1fr 1.9in; align-items: start; margin: 0.05in 0 0.25in; }
+.cf-nekca-title { text-align: center; line-height: 1.6; padding-top: 0.1in; }
+.cf-address { text-align: right; font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.35; }
+.cf-u { line-height: 1.45; }
+.cf-understand ol { margin: 0.05in 0 0.25in 0.6in; font-size: 9.5pt; line-height: 1.5; }
+.cf-cancel { font-size: 9pt; margin-top: 0.1in; }
+.cf-rule { border-bottom: 0.75pt solid #000; margin-top: 0.22in; }
+.cf-cancel-row { display: flex; justify-content: space-between; padding-top: 2px; }
+.cf-footer { position: absolute; left: 0.75in; right: 0.75in; bottom: 0.5in; border-top: 0.75pt solid #000; padding-top: 0.06in;
+             text-align: center; font-family: "Times New Roman", Times, serif; font-size: 8pt; }
+.cf-footer-motto { font-style: italic; font-size: 10.5pt; margin-bottom: 0.04in; }
+
+.cf-partners .cf-body { line-height: 1.45; }
+.cf-agencies { font-weight: 700; font-size: 9.5pt; margin: 0.1in 0 0.25in; }
+.cf-agencies ul { margin: 0; padding-left: 0.3in; }
+.cf-agencies ul ul { list-style: circle; }
+.cf-col { list-style: square; }
+.cf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.2in; margin-top: 0.1in; }
+.cf-small { font-size: 9pt; line-height: 1.35; }
+.cf-rev-left { position: absolute; left: 0.75in; bottom: 0.7in; }
+
+.cf-box { width: 100%; border-collapse: collapse; margin-bottom: 0.25in; }
+.cf-box td { border: 0.75pt solid #000; padding: 3px 5px; height: 0.5in; vertical-align: top; }
+.cf-box-row { display: flex; justify-content: space-between; }
+.cf-val { font-family: "Courier New", Courier, monospace; font-weight: 700; color: #0b2f6b; margin-top: 4px; }
+.cf-3sq .cf-h { margin-top: 0.2in; }
+.cf-squares { list-style: square; margin: 0.04in 0 0 0.8in; padding-left: 0.2in; }
+.cf-3sq-sign { margin-top: 0.55in; }
+.cf-3sq-row { display: flex; justify-content: space-between; margin-top: 0.85in; }
+
+.sheet.cf-204 { font-family: "Times New Roman", Times, serif; font-size: 12pt; }
+.cf-204-agency { font-size: 7.5pt; margin: 0.4in 0 0 0; line-height: 1.25; }
+.cf-204-title { text-align: center; font-weight: 700; font-size: 13pt; margin: 0.35in 0 0.45in; line-height: 1.35; }
+.cf-204-body { font-weight: 700; line-height: 1.35; }
+.cf-204-spaced { line-height: 2.1; }
+.cf-204-list { font-weight: 700; margin: 0.1in 0 0.45in 0.7in; line-height: 1.3; }
+.cf-204-name { font-weight: 700; margin-bottom: 0.4in; }
+.cf-204-sig { display: flex; align-items: flex-end; gap: 0.08in; margin-top: 0.4in; font-weight: 700; }
+.cf-204-rev { position: absolute; right: 1.1in; bottom: 0.9in; font-size: 10pt; }
+/* the NEKCA consent has a lot on one page: tighter, so the signatures stay clear of the footer */
+.sheet.cf-nekca { font-size: 10pt; padding: 0.5in 0.7in; }
+.cf-nekca .logo { width: 1.25in; height: 0.85in; }
+.cf-nekca .cf-nekca-top { margin: 0 0 0.12in; }
+.cf-nekca .cf-nekca-title { line-height: 1.45; }
+.cf-nekca .cf-address { font-size: 9pt; line-height: 1.25; }
+.cf-nekca .cf-u { line-height: 1.35; margin-bottom: 0.1in; }
+.cf-nekca .cf-line-row { margin: 0.08in 0 0.3in; }
+.cf-nekca .cf-understand ol { margin: 0.02in 0 0.1in 0.6in; line-height: 1.35; }
+.cf-nekca .cf-sig3 { margin: 0.2in 0 0.28in; }
+.cf-nekca .cf-rule { margin-top: 0.18in; }
+.cf-nekca .cf-footer { bottom: 0.55in; }
+.cf-204-rev { bottom: 0.55in; }
+.sheet.cf-204 .cf-204-agency { margin-top: 0.25in; }
+.sheet.cf-204 .cf-204-title { margin: 0.25in 0 0.35in; }
+.sheet.cf-204 .cf-204-list { margin-bottom: 0.35in; }
+.sheet.cf-204 .cf-204-sig { margin-top: 0.32in; }

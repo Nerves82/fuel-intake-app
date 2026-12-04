@@ -1,0 +1,80 @@
+@* Consent to Orleans and Northern Essex Counties Community Partners Resource Team Release of Information and or Records
+   (February 22 2022), redrawn from the office's paper copy (Dec 2026), wording as printed. Filled: the client's name and the
+   date beside the signature (the application date). The client initials any agency not to share with, and signs. *@
+@{
+    var c = P.C;
+}
+<div class="sheet cf cf-partners">
+    <div class="cf-title ital">Consent to Orleans and Northern Essex Counites Community Partners Resource Team<br />Release of Information and or Records</div>
+
+    <p class="cf-body">I, <span class="cf-inline hl-y">@c.ClientFullName</span>, hereby apply for financial assistance and/or consultation from the
+        Newport Community Partners Resource Team. I understand that my name and the information that I have provided may be shared with
+        members of the team who represent area health and social service and volunteer organizations. These agencies may have financial
+        resources and potential service options for me. If there are any agencies that I do not want my information shared with, I will
+        indicate that below with my initials and the words “do not share my information” beside the name of the agency.</p>
+
+    <div class="cf-agencies">
+        <ul class="cf-col">
+            <li>Agency of Human Services
+                <ul>
+                    <li>Department of Corrections</li>
+                    <li>Department of Health</li>
+                    <li>Department of Vermont Health Access (Vermont Chronic Care Initiative (VCCI))</li>
+                    <li>Economic Services Division</li>
+                    <li>Family Services Division</li>
+                    <li>Field Services Division</li>
+                    <li>Vocational Rehabilitation Division</li>
+                </ul>
+            </li>
+        </ul>
+        <div class="cf-two">
+            <ul class="cf-col">
+                <li>Department of Labor</li>
+                <li>Equity and Community Outreach Coordinator/School Liaison</li>
+                <li>Homeless Coalition Worker</li>
+                <li>Joshua House</li>
+                <li>Journey to Recovery</li>
+                <li>North Country Hospital</li>
+                <li>Northeast Kingdom Community Action</li>
+                <li>Northeast Kingdom Council on Aging</li>
+                <li>Northeast Kingdom Home Care</li>
+                <li>Northeast Kingdom Human Services</li>
+                <li>Northeast Kingdom Community Action Youth Services</li>
+            </ul>
+            <ul class="cf-col">
+                <li>Northern Counites Health Care</li>
+                <li>Orleans County Restorative Justice Center</li>
+                <li>Orleans/Essex VNA and Hospice</li>
+                <li>Rural Edge Housing Trust/Property Management</li>
+                <li>SASH</li>
+                <li>Supportive Services for Veteran Families</li>
+                <li>UMBRELLA/Cornucopia</li>
+                <li>VABIR</li>
+                <li>Vermont Center for Independent Living,</li>
+                <li>Vermont Veterans Outreach</li>
+                <li>Other: <span class="cf-inline" style="width:2.1in"></span></li>
+            </ul>
+        </div>
+    </div>
+
+    <p class="cf-small">I understand that Federal Regulation (42 CFR Part2) prohibits the re-disclosure of drug &amp; alcohol treatment information without
+        written consent or as allowed by the regulations. I understand that under Vermont Law, my health information can only be disclosed
+        with my authorization or as mandated by law. For disclosures of information made to organizations outside of the State of Vermont,
+        all health information used or disclosed with this authorization may be re-disclosed by the recipient and no longer protected by
+        this rule (Privacy Standards of the Health Insurance Portability and Accountability Act of 1996)<br />
+        I understand that my referral to the Community Partner Team does not guarantee any funding or services requested. I understand
+        that I may revoke this authorization at any time.</p>
+
+    <div class="cf-sig3">
+        <span class="cf-fill">@c.ClientFullName<span class="cf-under"><span class="hl-y">Client Name</span></span></span>
+        <span class="cf-fill"><span class="cf-under"><span class="hl-y">Client Signature</span></span></span>
+        <span class="cf-fill">@P.AppDate<span class="cf-under"><span class="hl-y">Date</span></span></span>
+    </div>
+    <p class="cf-small">This consent form expires one year from the date signed above, unless otherwise indicated.</p>
+
+    <div class="cf-rev-left">February 22 2022</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PrintContext P { get; set; } = default!;
+}

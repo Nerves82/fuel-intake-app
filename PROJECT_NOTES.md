@@ -837,6 +837,33 @@ Small deliberate changes from the workbook:
     Income/Expense, Fuel Order, Electric Pledge, Expedited Seasonal Fuel cover ("Signed by CF Worker"), and the 201SF
     (Steve, Dec 4: staff sign the 201SF).
 
+## Consent forms (2026-12-04)
+
+- Steve supplied photos of the four consent forms signed with every application. They're redrawn as app forms (wording as
+  printed, including the forms' own spellings like "Fmailies", "Counites", "reveiving"), in packet order after the
+  Income/Expense Worksheet:
+  - **NEKCA Consent for Release** (`NekcaConsent`): participant name, DOB, dates (application date); "Self and Family",
+    "NEKCA Outreach" preprinted; the expiry condition is left for staff to write. Client and staff sign.
+  - **Community Partners Release** (`PartnersRelease`, Feb 22 2022): client name twice, date. Client signs (and initials
+    any agency not to share with).
+  - **ESD Release to 3SquaresVT** (`ThreeSquaresRelease`): client name, DOB, organization (Settings → CAP name), printed
+    name, date. Client signs; copy to client.
+  - **Statement of Understanding, ESD 204NST** (`StatementOfUnderstanding`): applicant name, dates, CAP name/location.
+    Applicant and Crisis Fuel rep sign; copy to client.
+- Pack **Consent forms**; they're also in **Forms the client signs** and in "Print forms to sign" (`Signing.SignaturePacks`).
+- They carry page codes (form numbers 5–8; never renumber), so signed scans go back page by page.
+- File names contain consent / release / understanding / 3squares, so the GoEngage upload puts them in the
+  "Consent Forms Pack".
+
+## Cover Sheet and GoEngage Data dropped (2026-12-04)
+
+- Steve: "the cover sheet and GoEngage data forms can go away, we don't need them anymore."
+- Removed: both forms, their pack ("Cover Sheet + GoEngage Data"), the "staff only" form badge and warning. `FormId` no
+  longer has `CoverSheet` / `GoEngageData` (forms are saved by name; upload packs naming them just skip them).
+- Kept: the GoEngage upload still never copies older `cover_sheet`, `goengage_data`, `staff_only_forms` and `all_forms`
+  PDFs (they hold SSNs and income). "All forms" stays out of uploads.
+- The Print tab and Blank paperwork start on `PacketCatalog.DefaultPack` (Application Forms Pack), not a pack number.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

@@ -1,0 +1,71 @@
+@* NEKCA Consent for the Release of or Request for Confidential Information, redrawn from the office's paper copy (Dec 2026).
+   Filled: the participant's name and date of birth, and the dates beside the signatures (the application date).
+   The client signs (yellow); staff sign (blue). *@
+@using static FuelIntake.UI.Printing.PrintContext
+@{
+    var c = P.C; var dob = P.Blank ? "" : D(P.R.Client.DateOfBirth);
+}
+<div class="sheet cf cf-nekca">
+    <div class="cf-letterhead">
+        <div class="logo"></div>
+        <div class="cf-org">
+            <div class="cf-org-name">Northeast Kingdom Community Action, Inc.</div>
+            <div class="cf-org-motto">By myself I can change a life. Together we can change a Kingdom.</div>
+        </div>
+    </div>
+    <div class="cf-nekca-top">
+        <div class="cf-nekca-title">NEKCA<br />CONSENT FOR THE RELEASE OF<br />OR<br />REQUEST FOR CONFIDENTIAL INFORMATION</div>
+        <div class="cf-address">Administrative Office<br />70 Main Street<br />P.O. Box 346<br />Newport, Vermont 05855<br />Ph: 802-334-7316<br />Fax: 802-334-5249<br />www.nekcavt.org</div>
+    </div>
+
+    <div class="cf-line-row">
+        <span>I,</span>
+        <span class="cf-fill grow">@c.ClientFullName<span class="cf-under"><span class="hl-y">(Name of Participant, Parent or Legal Guardian)</span></span></span>
+        <span>, Regarding:</span>
+        <span class="cf-fill" style="width:1.9in">Self and Family<span class="cf-under">(Participant)</span></span>
+    </div>
+
+    <p class="cf-u"><b>Authorize:</b> <u>NEKCA, Fuel Assistance, ESD/DCF. Agency of Human Services, Umbrella, Youth Services, Community Connections, VSHA, NETO, NKHS, Council on Aging and Other Community Partners, Fuel Provider, Electric Company, current and potential Landlords, family and extended family.</u></p>
+    <p class="cf-u"><b>To release/request the following information:</b> <u>SFA expedite, ESD program verification and any needed information, Fuel provider and electric company accounts that may assist with maintaining home heating and/or electric service. Any information regarding transitional housing that client may have utilized and any other housing information including security deposit, rent and back rent.</u></p>
+    <p class="cf-u"><b>For the purpose of:</b> <u>Securing and maintaining home heating and electric services, and for securing and maintaining housing. EA/GA application.</u></p>
+
+    <div class="cf-line-row">
+        <span>To:</span>
+        <span class="cf-fill grow">NEKCA Outreach<span class="cf-under">(Name of Organization and/or Person to Release/Request Information)</span></span>
+    </div>
+    <div class="cf-line-row">
+        <span>Specifications of <b>DATE, EVENT</b> or <b>CONDITIONS</b> upon which this consent expires:</span>
+        <span class="cf-fill grow"></span>
+    </div>
+
+    <div class="cf-understand">
+        <div>I understand that:</div>
+        <ol>
+            <li>This information will remain confidential between the above parties</li>
+            <li>This information will not be shared with anyone else not listed on this consent</li>
+            <li>I may cancel this consent at any time with verbal or written notification.**</li>
+            <li>A cancellation of this consent does not cover information previously shared with the listed agencies</li>
+        </ol>
+    </div>
+
+    <div class="cf-sig3"><span class="cf-fill"><span class="cf-under"><span class="hl-y">Participants Signature</span></span></span><span class="cf-fill">@dob<span class="cf-under"><span class="hl-y">Date of Birth</span></span></span><span class="cf-fill">@P.AppDate<span class="cf-under"><span class="hl-y">Date</span></span></span></div>
+    <div class="cf-sig3"><span class="cf-fill"><span class="cf-under">Legal Guardians Signature</span></span><span class="cf-fill"><span class="cf-under">Date of Birth</span></span><span class="cf-fill"><span class="cf-under">Date</span></span></div>
+    <div class="cf-sig3"><span class="cf-fill"><span class="cf-under"><span class="hl-b">Staff's Signature</span></span></span><span></span><span class="cf-fill">@P.AppDate<span class="cf-under"><span class="hl-b">Date</span></span></span></div>
+
+    <div class="cf-cancel">
+        <div class="cf-rule"></div>
+        <div class="cf-cancel-row"><span>**CANCEL THE ABOVE CONSENT EFFECTIVE &nbsp;/ &nbsp;/____</span><span>VERBAL ________</span><span>WRITTEN ________</span></div>
+        <div class="cf-rule"></div>
+        <div class="cf-cancel-row"><span>PARTICIPANTS SIGNATURE</span><span style="margin-right:2.6in">DATE</span></div>
+    </div>
+
+    <div class="cf-footer">
+        <div class="cf-footer-motto">To empower all generations in the Northeast Kingdom to grow, prosper and thrive.</div>
+        <div>Head Start/Early Head Start (CFDP) • Parent-Child Center Newport • Parent-Child Center St. Johnsbury • Outreach</div>
+        <div>Micro Business Development Programs • Community Action Youth Services • Community Justice Programs • Community Correction Programs</div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PrintContext P { get; set; } = default!;
+}
