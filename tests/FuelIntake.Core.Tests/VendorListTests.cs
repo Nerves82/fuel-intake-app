@@ -177,6 +177,48 @@ public class VendorListTests
     }
 
     [Fact]
+    public async Task NameAlsoGoesInTitle_WhenVenderNameIsItsOwnColumn()
+    {
+        // a List whose "Vender Name" is a column of its own, with SharePoint's Title left as "Title"
+        var list = new FakeListClient();
+        list.Columns.RemoveAll(c => c.DisplayName == "Vender Name");
+        list.Columns.Insert(0, new ListColumn("Title", "Title", ListColumnType.Text));
+        list.Columns.Insert(1, new ListColumn("VenderName", "Vender Name", ListColumnType.Text));
+        var map = new VendorListMap(await list.GetColumnsAsync());
+        Assert.Equal("VenderName", map.Column(VendorField.Name)!.Name);
+        Assert.Contains(map.Mapping(), m => m.Contains("(Title,"));
+        var r = await SaveAsync(list, [], [new Vendor("Example Fuel", "Testville")]);
+        Assert.Empty(r.Failed);
+        var row = Assert.Single(list.Items);
+        Assert.Equal("Example Fuel", row["VenderName"]);
+        Assert.Equal("Example Fuel", row["Title"]);
+    }
+
+    [Fact]
+    public async Task NameOnlyInTitle_IsReadBack()
+    {
+        var list = new FakeListClient();
+        list.Columns.RemoveAll(c => c.DisplayName == "Vender Name");
+        list.Columns.Insert(0, new ListColumn("Title", "Title", ListColumnType.Text));
+        list.Columns.Insert(1, new ListColumn("VenderName", "Vender Name", ListColumnType.Other)); // e.g. a lookup
+        list.Add(new() { ["Title"] = "Example Fuel", ["Location"] = "Testville" });
+        var map = new VendorListMap(await list.GetColumnsAsync());
+        var v = Assert.Single(VendorListSync.Vendors(await list.GetItemsAsync(), map));
+        Assert.Equal("Example Fuel", v.Name);
+    }
+
+    [Fact]
+    public async Task ANameTheListDoesntKeep_IsReported()
+    {
+        var (list, _, vendors) = await LoadAsync();
+        list.Drops.Add("Title");
+        var r = await SaveAsync(list, vendors, vendors.Append(new Vendor("Dropped Example")).ToList());
+        var problem = Assert.Single(r.Failed);
+        Assert.Contains("didn't keep the vendor name", problem);
+        Assert.Contains("(Title)", problem);
+    }
+
+    [Fact]
     public void MissingNameColumn_CantWork()
     {
         var map = new VendorListMap([new ListColumn("Location", "Location", ListColumnType.Text)]);

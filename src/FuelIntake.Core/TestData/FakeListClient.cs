@@ -40,6 +40,11 @@ public sealed class FakeListClient : IListClient
     public TimeSpan WriteDelay { get; set; }
 
     public int Writes { get; private set; }
+    /// <summary>Columns this pretend List quietly doesn't keep on a write (as SharePoint can do).</summary>
+    public HashSet<string> Drops { get; } = [];
+
+    private Dictionary<string, object?> Kept(IReadOnlyDictionary<string, object?> fields) =>
+        fields.Where(kv => !Drops.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
 
     public IReadOnlyList<ListItem> Items { get { lock (gate) return items.Values.OrderBy(i => i.Id).ToList(); } }
 
@@ -91,7 +96,7 @@ public sealed class FakeListClient : IListClient
     public async Task<int> CreateItemAsync(IReadOnlyDictionary<string, object?> fields, CancellationToken ct = default)
     {
         await WriteAsync(fields, ct);
-        return Add(fields.ToDictionary());
+        return Add(Kept(fields));
     }
 
     public async Task UpdateItemAsync(int id, IReadOnlyDictionary<string, object?> fields, CancellationToken ct = default)
@@ -101,7 +106,7 @@ public sealed class FakeListClient : IListClient
         {
             if (!items.TryGetValue(id, out var item)) throw new ListException("A row of the List was deleted by someone else meanwhile.");
             var merged = item.Fields.ToDictionary();
-            foreach (var (k, v) in fields) merged[k] = v;
+            foreach (var (k, v) in Kept(fields)) merged[k] = v;
             items[id] = item with { Fields = merged };
         }
     }
