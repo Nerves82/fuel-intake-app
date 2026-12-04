@@ -1,3 +1,4 @@
+@implements IDisposable
 @using FuelIntake.Core.Storage
 @using FuelIntake.Core.TestData
 @inject IntakeSession Session
@@ -144,12 +145,20 @@
         </div>
         @if (clients is null)
         {
-            <p class="note">Loading…</p>
+            @if (listWait?.Waiting == true) { <StorageWaitNotice Wait="listWait" /> }
+            else { <p class="note">Loading…</p> }
         }
         else if (error is not null)
         {
             <p class="problem">@error</p>
-            <p><button class="link" @onclick="Session.GoToDataFolder">Choose the client files folder</button></p>
+            @if (databaseError)
+            {
+                <p><button class="link" @onclick="ReloadClients">Try again</button></p>
+            }
+            else
+            {
+                <p><button class="link" @onclick="Session.GoToDataFolder">Choose the client files folder</button></p>
+            }
         }
         else
         {
@@ -289,10 +298,33 @@
     }
     private bool busy;
 
+    private FuelIntake.UI.Services.StorageWait? listWait;
+    private bool databaseError;
+
+    /// <summary>The client list; while the database wakes up (it pauses when idle), waits and tries again by itself.</summary>
+    private async Task LoadClientsAsync()
+    {
+        clients = null; error = null; databaseError = false;
+        listWait?.Dispose();
+        listWait = new FuelIntake.UI.Services.StorageWait(() => _ = InvokeAsync(StateHasChanged));
+        var failed = await listWait.RunAsync(async () => clients = await Session.ListClientsAsync());
+        if (failed is null) return;
+        if (FuelIntake.Core.Storage.StorageRetry.Find(failed) is { } unavailable)
+        {
+            databaseError = true;
+            error = $"{unavailable.Message} It still isn't available after {(int)FuelIntake.Core.Storage.StorageRetry.GiveUpAfter.TotalMinutes} minutes of trying.";
+        }
+        else error = "Couldn't read the client folders: " + failed.Message;
+        clients = [];
+    }
+
+    private async Task ReloadClients() => await LoadClientsAsync();
+
+    public void Dispose() => listWait?.Dispose();
+
     protected override async Task OnInitializedAsync()
     {
-        try { clients = await Session.ListClientsAsync(); }
-        catch (Exception ex) { error = "Couldn't read the client folders: " + ex.Message; clients = []; }
+        await LoadClientsAsync();
         try
         {
             // only folders that still exist (renamed or removed folders drop off)
