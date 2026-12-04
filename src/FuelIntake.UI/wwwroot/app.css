@@ -532,3 +532,39 @@ div.pending { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12
 .doc-list li > button.link:first-of-type { margin-left: 24px; }
 .doc-list .confirm-delete { margin-left: 18px; }
 .doc-list .confirm-delete button { margin-left: 10px; }
+
+/* Forms tab: one card per form (and per document); click to pick */
+.badge.new-tab { background: var(--info-soft); color: var(--info-ink); font-size: 10px; }
+.forms-quick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.forms-quick .spacer { flex: 1; }
+button.small { padding: 3px 10px; font-size: 13px; }
+.sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, 210px); gap: 14px; margin-bottom: 18px; }
+.sheet-card { background: var(--card, #fff); border: 2px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer;
+              display: flex; flex-direction: column; gap: 4px; }
+.sheet-card:hover { border-color: var(--quiet); }
+.sheet-card.picked { border-color: var(--accent, #1d5c2e); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1d5c2e) 25%, transparent); }
+.sheet-thumb { width: 100%; aspect-ratio: 8.5 / 11; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 4px;
+               position: relative; }
+.sheet-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+/* the fresh form, drawn at full size and scaled down to the card */
+.sheet-thumb iframe { position: absolute; left: 0; top: 0; width: 816px; height: 1056px; border: 0; pointer-events: none;
+                      transform-origin: 0 0; transform: scale(0.2304); }  /* 188px card / 816px page */
+.sheet-thumb.landscape iframe { width: 1056px; height: 816px; transform: translateY(78px) scale(0.178); }  /* 188px / 1056px, centred */
+.sheet-thumb .no-thumb, .review-page .no-thumb { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--quiet);
+                                                  text-align: center; font-size: 13px; min-height: 120px; }
+.sheet-name { font-weight: 600; font-size: 14px; }
+.sheet-name .tick { color: var(--accent, #1d5c2e); margin-right: 4px; }
+.sheet-card.doc .sheet-name { font-weight: 400; font-size: 12.5px; word-break: break-all; }
+.sheet-badges .badge { margin: 0 4px 0 0; }
+.sheet-status .badge { margin: 0 4px 0 0; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: auto; }
+.sheet-card.is-signed .sheet-thumb { border-color: var(--ok, #2e7d32); }
+.forms-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--bg, #f5f6f2);
+             border-top: 1px solid var(--line); padding: 10px 4px; z-index: 5; }
+.forms-bar .spacer { flex: 1; }
+.forms-name { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.forms-name input { width: 320px; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin: 10px 0; }
+.review-page { border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+.review-page img { width: 100%; border: 1px solid var(--line); }
+.review-page.left-out { opacity: 0.75; }

@@ -864,6 +864,28 @@ Small deliberate changes from the workbook:
   PDFs (they hold SSNs and income). "All forms" stays out of uploads.
 - The Print tab and Blank paperwork start on `PacketCatalog.DefaultPack` (Application Forms Pack), not a pack number.
 
+## Forms tab (new, beside Print) (2026-12-04)
+
+- Steve: redo the print screen as a "Forms" tab, without removing Print yet. Every form is its own card with a preview
+  and its name; a signed form shows the saved signed copy, not the app's version; staff click forms (and documents) to
+  pick them, then print or save one PDF. Answers: signed scans are split into one file per form (yes); the client's
+  documents are cards too (yes); the PDF is in packet order (drag-to-reorder maybe later); blank forms stay on Blank paperwork.
+- Cards (`FormSheets.Build`), in packet order; the 201SF and Expedited SF cover only when the client has their tabs:
+  - **made fresh every time**: forms nobody signs (ACCESS, Fuel Order, Pledge…);
+  - **needs client signature** → **waiting for signatures** once printed for signing → **signed** once the signed copy is in.
+  - A signed card shows the signed copy's first page and uses it in the PDF. If the answers changed since that copy was
+    printed (`FormSheets.Fingerprint`, a hash of the form's text), the card says so; "Use a fresh copy to re-sign" prints
+    a new unsigned one instead (and the form is waiting again).
+  - Older packets signed on the Print tab still count: their pages for that form are used.
+- Quick pick buttons (Intake, Application pack, Consent forms, Everything the client signs, 201SF, Expedited SF) just pick
+  cards. The file name follows the picks (a pack's name when they're exactly a pack) until staff type one.
+- **Print** opens a print-only PDF (not kept); **Save PDF** saves it among the client's files. Either way, fresh copies of
+  forms the client signs are recorded as printed for signing (`IntakeRecord.FormPrintouts`, with the page codes' id).
+- **Add signed scan…**: a whole packet, one form, or a mixed stack. Pages are matched by page code (`FormSheets.Match`),
+  blank backs skipped, others placed by hand (the 201SF). The scan is saved as it came, and each form's signed pages
+  become their own PDF, `{Initial}_{Last}_{form}_signed_{Date}.pdf` (`IntakeRecord.SignedForms`); a page without a
+  signature line that wasn't scanned comes from a fresh copy.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

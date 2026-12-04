@@ -8,7 +8,7 @@ using FuelIntake.Core.Validation;
 namespace FuelIntake.UI.Services;
 
 /// <summary>Which screen is showing.</summary>
-public enum Screen { Clients, Client, Household, Application, IncomeExpenses, FuelElectric, Review, Print, Check, Settings, Verify, StateReview, ExpeditedSF, BlankPaperwork, Access }
+public enum Screen { Clients, Client, Household, Application, IncomeExpenses, FuelElectric, Review, Print, Check, Settings, Verify, StateReview, ExpeditedSF, BlankPaperwork, Access, Forms }
 
 /// <summary>
 /// The open client and everything the screens share: the record, calculated values, lists,
@@ -252,6 +252,29 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         Notify();
         await SaveAsync();
     }
+
+    /// <summary>Forms printed on the Forms tab for the client to sign (see <see cref="FuelIntake.Core.Packets.FormSheets"/>).</summary>
+    public async Task FormsPrintedAsync(IEnumerable<(FuelIntake.Core.Packets.FormId Form, int Pages, string? Fingerprint)> forms, int printId)
+    {
+        if (Record is null) return;
+        FuelIntake.Core.Packets.FormSheets.Printed(Record, forms, printId, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>A form's signed copy was saved as its own PDF.</summary>
+    public async Task SignedFormAddedAsync(FuelIntake.Core.Packets.FormId form, string fileName, int pages, string? fingerprint, string? fromScan)
+    {
+        if (Record is null) return;
+        FuelIntake.Core.Packets.FormSheets.Signed(Record, form, fileName, pages, fingerprint, fromScan, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>The client has the Expedited Seasonal Fuel tab.</summary>
+    public bool HasExpedited => ExtraTabs.Any(t => t.Id == FuelIntake.Core.Compliance.InputTabs.ExpeditedSF);
 
     /// <summary>The signed copy took a PDF's place.</summary>
     public async Task SignedCopyAddedAsync(string fileName, int pages)
