@@ -524,3 +524,9 @@ ul.issues .rule-help { margin-left: 6px; }
 .vendor-list .check-list { margin: 8px 0; padding-left: 20px; font-size: 13.5px; }
 .vendor-list .check-list li.info { color: var(--quiet); }
 div.pending { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin: 8px 0; }
+
+/* Client documents: room between Open, Copy path and Delete */
+.doc-list li > button.link { margin-left: 18px; }
+.doc-list li > button.link:first-of-type { margin-left: 24px; }
+.doc-list .confirm-delete { margin-left: 18px; }
+.doc-list .confirm-delete button { margin-left: 10px; }
