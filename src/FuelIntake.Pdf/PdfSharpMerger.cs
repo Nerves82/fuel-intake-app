@@ -38,6 +38,30 @@ public sealed class PdfSharpMerger : IPdfMerger
         catch (Exception ex) { throw new PdfMergeException("The PDF", Reason(ex)); }
     }
 
+    public Task<byte[]> ComposeAsync(IReadOnlyList<byte[]> sources, IReadOnlyList<(int Source, int Page)> pages, CancellationToken ct = default)
+    {
+        if (pages.Count == 0) throw new ArgumentException("No pages.", nameof(pages));
+        var docs = new List<PdfDocument>();
+        try
+        {
+            for (var i = 0; i < sources.Count; i++)
+            {
+                try { docs.Add(PdfReader.Open(new MemoryStream(sources[i]), PdfDocumentOpenMode.Import)); }
+                catch (Exception ex) { throw new PdfMergeException(i == 0 ? "The PDF" : "The scan", Reason(ex)); }
+            }
+            using var output = new PdfDocument();
+            foreach (var (source, page) in pages)
+            {
+                ct.ThrowIfCancellationRequested();
+                output.AddPage(docs[source].Pages[page]);
+            }
+            using var ms = new MemoryStream();
+            output.Save(ms, false);
+            return Task.FromResult(ms.ToArray());
+        }
+        finally { foreach (var d in docs) d.Dispose(); }
+    }
+
     private static string Reason(Exception ex) =>
         ex.Message.Contains("password", StringComparison.OrdinalIgnoreCase) || ex.Message.Contains("encrypt", StringComparison.OrdinalIgnoreCase)
             ? "it's password-protected"

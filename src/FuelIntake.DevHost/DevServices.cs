@@ -52,6 +52,8 @@ public static class DevServices
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets, FuelIntake.Core.TestData.MemoryTestDataSets>();
         services.AddScoped<IntakeSession>();
         services.AddScoped<ClientFiles>();
+        services.AddSingleton<FuelIntake.Core.Import.IPdfPageImages, NoPageImages>();
+        services.AddSingleton<IPrintFiles, NoPrintFiles>();
         services.AddSingleton<FuelIntake.Core.Documents.IClientFilesFolders, NoClientFiles>();
         services.AddScoped<FuelIntake.UI.Printing.PacketRenderer>();
         services.AddSingleton<IPdfPrinter, NoPdf>();
@@ -130,6 +132,8 @@ public static class DevServices
     {
         public Task<byte[]> MergeAsync(IReadOnlyList<FuelIntake.Core.Uploads.PdfPart> parts, CancellationToken ct = default) =>
             throw new NotSupportedException("Combining PDFs works in the desktop app.");
+        public Task<byte[]> ComposeAsync(IReadOnlyList<byte[]> sources, IReadOnlyList<(int Source, int Page)> pages, CancellationToken ct = default) =>
+            throw new NotSupportedException("Putting signed pages in works in the desktop app.");
         // a rough count is enough for the preview
         public Task<int> PageCountAsync(byte[] pdf, CancellationToken ct = default) =>
             Task.FromResult(System.Text.RegularExpressions.Regex.Matches(System.Text.Encoding.Latin1.GetString(pdf), @"/Type\s*/Page[^s]").Count);
@@ -174,6 +178,20 @@ public static class DevServices
         public Task<IReadOnlyList<RecentClient>> GetAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<RecentClient>>(list);
         public Task TouchAsync(ClientFolderInfo client, DateTimeOffset at, CancellationToken ct = default)
         { list = RecentClientList.Touch(list, client, at); return Task.CompletedTask; }
+    }
+
+    /// <summary>The browser preview can't render PDF pages: signed pages are placed by hand there.</summary>
+    private sealed class NoPageImages : FuelIntake.Core.Import.IPdfPageImages
+    {
+        public bool Available => false;
+        public Task<IReadOnlyList<FuelIntake.Core.Import.GrayImage>> RenderAsync(byte[] pdf, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<FuelIntake.Core.Import.GrayImage>>([]);
+    }
+
+    private sealed class NoPrintFiles : IPrintFiles
+    {
+        public Task OpenAsync(string fileName, byte[] pdf, CancellationToken ct = default) =>
+            throw new NotSupportedException("Printing works in the desktop app.");
     }
 
     /// <summary>The browser preview has no Documents folder: nothing is copied anywhere.</summary>
