@@ -4,7 +4,14 @@ using FuelIntake.Core.Lists;
 namespace FuelIntake.Core.Packets;
 
 /// <summary>The printable forms, in packet (workbook tab) order.</summary>
-public enum FormId { CoverSheet, GoEngageData, IntakePage1, IntakePage2, Application, Access, IncomeExpense, FuelOrder, ElectricPledge, ExpeditedSeasonalFuel, EligibilityReview201SF }
+/// <remarks>Saved by name (never by number), so new forms can go in packet order.</remarks>
+public enum FormId
+{
+    CoverSheet, GoEngageData, IntakePage1, IntakePage2, Application, Access, IncomeExpense,
+    // the four consent forms signed with every application (cover sheet checklist #6–9)
+    NekcaConsent, PartnersRelease, ThreeSquaresRelease, StatementOfUnderstanding,
+    FuelOrder, ElectricPledge, ExpeditedSeasonalFuel, EligibilityReview201SF,
+}
 
 /// <summary>A ready-made packet from the Print Packets screen.</summary>
 /// <param name="Name">Shown in the picker.</param>
@@ -45,9 +52,14 @@ public static class PacketCatalog
         "Forms the client signs", "{Initial}_{Last}_forms_to_sign_{Date}",
         AllForms.Where(f => Signing.ClientSigns(f) && f != FormId.EligibilityReview201SF).ToList(), AddsStateReview: true);
 
+    /// <summary>The four consent forms signed with every application.</summary>
+    public static readonly PacketDefinition ConsentForms = new(
+        "Consent forms (NEKCA, Community Partners, 3SquaresVT, Statement of Understanding)", "{Initial}_{Last}_consent_forms_{Date}",
+        [FormId.NekcaConsent, FormId.PartnersRelease, FormId.ThreeSquaresRelease, FormId.StatementOfUnderstanding]);
+
     public static readonly PacketDefinition All = new("All forms", "{Initial}_{Last}_all_forms_{Date}", AllForms, StaffOnly: true);
 
-    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, FormsToSign, All];
+    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, ConsentForms, FormsToSign, All];
 
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";
@@ -79,6 +91,10 @@ public static class PacketCatalog
         FormId.Application => "application",
         FormId.Access => "access_verification",
         FormId.IncomeExpense => "income_expense",
+        FormId.NekcaConsent => "nekca_consent",
+        FormId.PartnersRelease => "community_partners_release",
+        FormId.ThreeSquaresRelease => "3squaresvt_release",
+        FormId.StatementOfUnderstanding => "statement_of_understanding",
         FormId.FuelOrder => "fuel_order",
         FormId.ElectricPledge => "electric_pledge",
         FormId.ExpeditedSeasonalFuel => "expedited_sf_request",
@@ -105,6 +121,10 @@ public static class PacketCatalog
         FormId.Application => "Application",
         FormId.Access => "ACCESS Verification",
         FormId.IncomeExpense => "Income/Expense Worksheet",
+        FormId.NekcaConsent => "NEKCA Consent for Release",
+        FormId.PartnersRelease => "Community Partners Release",
+        FormId.ThreeSquaresRelease => "ESD Release to 3SquaresVT",
+        FormId.StatementOfUnderstanding => "Statement of Understanding (204NST)",
         FormId.FuelOrder => "Fuel Order",
         FormId.ElectricPledge => "Electric Pledge",
         FormId.EligibilityReview201SF => "201SF Eligibility Review (state form)",

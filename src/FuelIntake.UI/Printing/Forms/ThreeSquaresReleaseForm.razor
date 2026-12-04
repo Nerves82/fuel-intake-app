@@ -1,0 +1,48 @@
+@* Vermont DCF, Economic Services Division: Authorization for Release of Information to 3SquaresVT Outreach Organization,
+   redrawn from the office's paper copy (Dec 2026), wording as printed. Filled: the client's name and date of birth, the
+   organization (Settings → CAP name), the printed name and the date (the application date). The client signs; a copy
+   goes to the client. *@
+@using static FuelIntake.UI.Printing.PrintContext
+@{
+    var c = P.C; var dob = P.Blank ? "" : D(P.R.Client.DateOfBirth);
+    var org = string.IsNullOrWhiteSpace(P.Settings.CapName) ? "NEKCA" : P.Settings.CapName;
+}
+<div class="sheet cf cf-3sq">
+    <div class="cf-title">Vermont Department for Children and Fmailies, Economic Services Division<br />Authorization for Release of Information to 3SquaresVT Outreach Organization</div>
+
+    <table class="cf-box">
+        <tr><td><div class="cf-box-row"><span class="hl-y">Client Name</span><span class="hl-y" style="margin-right:1.2in">Date of Birth</span></div>
+            <div class="cf-box-row cf-val"><span>@c.ClientFullName</span><span style="margin-right:1.2in">@dob</span></div></td></tr>
+        <tr><td><div>Name if Legal Representative &nbsp;(if applicable)</div><div class="cf-val">&nbsp;</div></td></tr>
+    </table>
+
+    <div class="cf-h">Authorization</div>
+    <p>I, or my legal representative, authorize the Department of Children and Families, Economic Services Division (ESD) to disclose
+        information about my eligibility for benefits from ESD to <span class="cf-inline" style="width:3.0in">@org</span>(name of organization).</p>
+
+    <div class="cf-h">Purpose</div>
+    <p>The purpose of this disclosure &nbsp; is to allow the organization named above to communicate with ESD about my application for benefits,
+        the status of benefits I am currently reveiving, and any action ESD has taken with respect to benefits I have received.</p>
+
+    <div class="cf-h">Statement of Understanding</div>
+    <div>I understand:</div>
+    <ul class="cf-squares">
+        <li>I do not have to agree to the release of this information, and if I choose not to, any benefits that I am entitled will not be affected. However, by not giving authorization, the organization's ability to properly assess my case and provide the most appropriate services to me may be affected.</li>
+        <li>While ESD takes every precaution to protect my information, once it is released pursuant to this authorization it may be subject to re-disclosure by other parties.</li>
+        <li>I may revoke this authorization at any time except to the extent that it has been acted upon.</li>
+        <li>To revoke this authorization, I must contact the ESD Benefits and Service Center at 1-800-479-6151. If I do not revoke this authorization it will be in effect for as long as I am receiving benefits from ESD.</li>
+        <li>I will be provided with a copy of this form.</li>
+    </ul>
+
+    <div class="cf-3sq-sign">
+        <div class="cf-fill" style="width:3.6in">@c.ClientFullName<span class="cf-under"><span class="hl-y">Printed name</span> of individual giving authorization or<br />legal representative (if applicable)</span></div>
+        <div class="cf-3sq-row">
+            <div class="cf-fill" style="width:3.6in"><span class="cf-under"><span class="hl-y">Signature</span> of individual giving authorization<br />or legal representative (if applicable)</span></div>
+            <div class="cf-fill" style="width:1.3in">@P.AppDate<span class="cf-under"><span class="hl-y">Date</span></span></div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PrintContext P { get; set; } = default!;
+}

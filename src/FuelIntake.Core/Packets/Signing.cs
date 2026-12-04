@@ -12,7 +12,8 @@ public static class Signing
 {
     /// <summary>Forms with a line for the client's signature (Steve: not ACCESS, the Fuel Order or the Pledge).</summary>
     /// <summary>
-    /// Forms the client signs (the workbook's cover sheet checklist, "Client sig"; the state's 201SF too). The ACCESS
+    /// Forms the client signs (the workbook's cover sheet checklist, "Client sig": with the four consent forms; the state's
+    /// 201SF too). The ACCESS
     /// Verification, Fuel Order and Electric Pledge aren't signed by the client.
     /// </summary>
     public static bool ClientSigns(FormId f) => NeedsSignature(f);
@@ -23,17 +24,19 @@ public static class Signing
     /// </summary>
     public static bool StaffSigns(FormId f) =>
         f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.Access or FormId.IncomeExpense
+            or FormId.NekcaConsent or FormId.StatementOfUnderstanding
             or FormId.FuelOrder or FormId.ElectricPledge or FormId.ExpeditedSeasonalFuel or FormId.EligibilityReview201SF;
 
     public static bool NeedsSignature(FormId f) =>
-        f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.IncomeExpense or FormId.EligibilityReview201SF;
+        f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.IncomeExpense or FormId.EligibilityReview201SF
+            or FormId.NekcaConsent or FormId.PartnersRelease or FormId.ThreeSquaresRelease or FormId.StatementOfUnderstanding;
 
     /// <summary>The packs "Print forms to sign" saves, each its own PDF as the GoEngage upload expects; the 201SF when
     /// the client has the 201SF tab.</summary>
     public static IReadOnlyList<PacketDefinition> SignaturePacks(bool stateReview) =>
         stateReview
-            ? [PacketCatalog.IntakePackage, PacketCatalog.ApplicationPack, PacketCatalog.EligibilityReview]
-            : [PacketCatalog.IntakePackage, PacketCatalog.ApplicationPack];
+            ? [PacketCatalog.IntakePackage, PacketCatalog.ConsentForms, PacketCatalog.ApplicationPack, PacketCatalog.EligibilityReview]
+            : [PacketCatalog.IntakePackage, PacketCatalog.ConsentForms, PacketCatalog.ApplicationPack];
 
     /// <summary>Records that a PDF with forms to sign was saved (again): it's waiting for its signed copy.</summary>
     /// <param name="printId">The page codes' printout id, when the PDF's pages carry them.</param>
