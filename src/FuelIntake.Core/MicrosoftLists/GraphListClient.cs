@@ -78,7 +78,7 @@ public sealed class GraphListClient(HttpClient http, VendorListSettings settings
             else if (c.TryGetProperty("boolean", out _)) type = ListColumnType.Boolean;
             else if (c.TryGetProperty("dateTime", out _)) type = ListColumnType.DateTime;
             else if (c.TryGetProperty("personOrGroup", out _)) type = ListColumnType.Person;
-            result.Add(new ListColumn(c.Str("name") ?? "", c.Str("displayName") ?? "", type, choices, fillIn, c.Bool("readOnly"), multi));
+            result.Add(new ListColumn(c.Str("name") ?? "", c.Str("displayName") ?? "", type, choices, fillIn, c.Bool("readOnly"), multi, c.Bool("hidden")));
         }
         return result;
     }

@@ -6,7 +6,7 @@ public enum ListColumnType { Text, Note, Choice, Number, Boolean, DateTime, Pers
 /// <summary>A List column: its internal name (what Graph uses in fields), the name people see, and its choices.</summary>
 /// <param name="Multi">A choice column that holds several values (checkboxes).</param>
 public sealed record ListColumn(string Name, string DisplayName, ListColumnType Type, IReadOnlyList<string> Choices,
-    bool AllowsFillIn = false, bool ReadOnly = false, bool Multi = false)
+    bool AllowsFillIn = false, bool ReadOnly = false, bool Multi = false, bool Hidden = false)
 {
     public ListColumn(string name, string displayName, ListColumnType type) : this(name, displayName, type, []) { }
 }

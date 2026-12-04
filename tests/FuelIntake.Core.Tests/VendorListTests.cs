@@ -157,6 +157,26 @@ public class VendorListTests
     }
 
     [Fact]
+    public async Task NameGoesInTheTitleColumn_NotItsReadOnlyCopies()
+    {
+        var (list, map, vendors) = await LoadAsync();
+        Assert.Equal("Title", map.Column(VendorField.Name)!.Name);
+        await SaveAsync(list, vendors, vendors.Append(new Vendor("Named Example", "Testville")).ToList());
+        Assert.Contains(list.Items, i => Equals(i["Title"], "Named Example"));
+    }
+
+    [Fact]
+    public async Task RowsSavedWithoutAName_GetTheirNameOnTheNextSave()
+    {
+        var (list, _, vendors) = await LoadAsync();
+        var id = list.Add(new() { ["Location"] = "Testville" }); // what an earlier save left behind
+        var app = vendors.Append(new Vendor("Unnamed Example", "Testville") { ListItemId = id }).ToList();
+        var r = await SaveAsync(list, app, app);
+        Assert.Equal("1 changed", r.Plan.Summary());
+        Assert.Equal("Unnamed Example", list.Items.Single(i => i.Id == id)["Title"]);
+    }
+
+    [Fact]
     public void MissingNameColumn_CantWork()
     {
         var map = new VendorListMap([new ListColumn("Location", "Location", ListColumnType.Text)]);
@@ -220,13 +240,16 @@ public class VendorListTests
             {"value":[{"name":"Title","displayName":"Vender Name","text":{"allowMultipleLines":false}},
               {"name":"FuelOffered","displayName":"Fuel Offered","choice":{"allowTextEntry":false,"choices":["Oil","Propane"],"displayAs":"checkBoxes"}},
               {"name":"Fee","displayName":"Preassure Test/Leak Check Fee","number":{}},
-              {"name":"Modified","displayName":"Modified","readOnly":true,"dateTime":{}}]}
+              {"name":"Modified","displayName":"Modified","readOnly":true,"dateTime":{}},
+              {"name":"LinkTitle","displayName":"Vender Name","readOnly":true,"hidden":true}]}
             """);
         var parsed = GraphListClient.ParseColumns(cols.RootElement);
         Assert.Equal(ListColumnType.Text, parsed[0].Type);
         Assert.True(parsed[1].Multi);
         Assert.Equal(ListColumnType.Number, parsed[2].Type);
         Assert.True(parsed[3].ReadOnly);
+        Assert.True(parsed[4].Hidden);
+        Assert.Equal("Title", new VendorListMap(parsed).Column(VendorField.Name)!.Name);
 
         using var item = JsonDocument.Parse("""{"id":"12","fields":{"Title":"Example","FuelOffered":["Oil","Propane"],"Fee":85}}""");
         var i = GraphListClient.ParseItem(item.RootElement);

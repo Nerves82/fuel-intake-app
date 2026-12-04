@@ -46,14 +46,23 @@ public sealed partial class VendorListMap
     {
         foreach (var (field, names) in ColumnNames)
         {
-            // the name people see first; SharePoint's internal name ("Title") second
-            var match = names.Select(n => listColumns.FirstOrDefault(c => Same(c.DisplayName, n))).FirstOrDefault(c => c is not null)
-                ?? names.Select(n => listColumns.FirstOrDefault(c => Same(c.Name, n))).FirstOrDefault(c => c is not null);
+            // the name people see first; SharePoint's internal name ("Title") second. Several columns can share a name:
+            // a List's Title column (renamed "Vender Name") comes with read-only copies (LinkTitle, LinkTitleNoMenu) that
+            // show the same name, so the column the app can write wins.
+            var match = names.Select(n => Best(listColumns.Where(c => Same(c.DisplayName, n)))).FirstOrDefault(c => c is not null)
+                ?? names.Select(n => Best(listColumns.Where(c => Same(c.Name, n)))).FirstOrDefault(c => c is not null);
             if (match is not null) columns[field] = match;
         }
         Missing = ColumnNames.Where(kv => !columns.ContainsKey(kv.Key)).Select(kv => kv.Value[0]).ToList();
         Found = ColumnNames.Where(kv => columns.ContainsKey(kv.Key)).Select(kv => kv.Value[0]).ToList();
     }
+
+    /// <summary>Of columns with the same name: one the app can write, not hidden; SharePoint's own Title before its copies.</summary>
+    private static ListColumn? Best(IEnumerable<ListColumn> candidates) => candidates
+        .OrderBy(c => c.ReadOnly || c.Type == ListColumnType.Other ? 1 : 0)
+        .ThenBy(c => c.Hidden ? 1 : 0)
+        .ThenBy(c => c.Name.StartsWith("LinkTitle", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+        .FirstOrDefault();
 
     public ListColumn? Column(VendorField f) => columns.GetValueOrDefault(f);
 
