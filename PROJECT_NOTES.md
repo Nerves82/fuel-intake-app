@@ -767,6 +767,28 @@ Small deliberate changes from the workbook:
 - Next (agreed): page codes on every printed page so a mixed or single-form signed scan can be sorted page by page;
   the consent forms (NEKCA Consent, Partners Release, 3SquaresVT, Statement of Understanding) once Steve sends the PDFs.
 
+## Page codes: signed pages back in place, page by page (2026-12-04)
+
+- Steve: page codes for mixed or single-form signed scans, and printing only the forms the client signs.
+- `PageCodes`: pages of Intake 1–2, the Application and the Income/Expense Worksheet get the scan forms' four corner
+  squares plus a 24-cell strip along the bottom edge (x 2.30in, the scan forms' own 10-cell code ends at 2.05in):
+  form (4 bits; numbers fixed in `PageCodes.Numbers`, never renumber), page in the form (3), printout id (10, new
+  for every saved PDF), CRC-5. Any single misread cell or an upside-down read is rejected; the reader tries the page
+  each way round. Checked end to end: forms rendered by the app, printed to PDF by Chromium, rasterised with tilt,
+  shrink, blur and speckle (one upside down, one sideways): every coded page read, no uncoded page misread.
+- **Not on the 201SF**: its corners hold the state's logo, OnBase barcode and footer. Signed 201SF pages are placed
+  by hand on the review screen; **Mark signed** settles a PDF whose other pages need no signature.
+- Saving a PDF records its printout id and page map (`SignatureRecord.PrintId`, `PageMap`, one entry per `.sheet`,
+  kept only if it matches the PDF's page count). **Print only the pages to sign** saves the packets (not opened) and
+  opens a print-only PDF of just the signature forms carrying their packets' codes (`IPrintFiles`: desktop temp folder
+  %LOCALAPPDATA%\FuelIntake\to-print, emptied at start-up; never kept with the client).
+- **Add signed pages…**: one scan; Windows renders its pages (`IPdfPageImages`, 150 dpi), each page's code is read,
+  blank pages (double-sided scanning) skipped, and `SignedPages.Plan` matches pages to the same form/page of the same
+  printout. A review shows each page as a thumbnail (`GrayPng`) with where it goes; unread or other-printout pages
+  can be placed by hand or left out. Applying rebuilds each PDF (`IPdfMerger.ComposeAsync`: signed scan pages in,
+  the rest kept) under the same name; partly signed PDFs show what's still to come; fully signed ones show **signed**.
+  The whole-packet path from #74 stays (**Whole signed packet…**).
+
 ## Waiting for the database to wake up (2026-12-04)
 
 - Steve: when the app starts and the database isn't ready, wait and retry without closing and reopening, and tell

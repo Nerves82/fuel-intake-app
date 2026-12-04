@@ -70,7 +70,7 @@ public sealed class PaddleScanReader(IScanReader fallback) : IScanReader, IDispo
     }
 
     /// <summary>Decodes a picture (turned the way its camera/scanner says) to grey levels, no bigger than <paramref name="maxSide"/>.</summary>
-    private static async Task<GrayImage> GrayAsync(IRandomAccessStream stream, int? maxSide)
+    internal static async Task<GrayImage> GrayAsync(IRandomAccessStream stream, int? maxSide)
     {
         var decoder = await BitmapDecoder.CreateAsync(stream);
         var scale = maxSide is int m ? Math.Min(1.0, (double)m / Math.Max(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight)) : 1.0;

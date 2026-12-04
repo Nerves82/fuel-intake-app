@@ -10,6 +10,8 @@
 <body>
     @foreach (var form in Forms)
     {
+        @* tells PageCodes.Mark which form the following pages belong to *@
+        @((MarkupString)PageCodes.FormMarker(form))
         @switch (form)
         {
             case FormId.CoverSheet: <CoverSheetForm P="P" /> break;

@@ -216,6 +216,12 @@ public sealed class SignatureRecord
     public DateTimeOffset? SignedAt { get; set; }
     public string? SignedBy { get; set; }
     public int? SignedPages { get; set; }
+    /// <summary>The page codes' printout id (<see cref="Packets.PageCodes"/>); null for PDFs saved before page codes.</summary>
+    public int? PrintId { get; set; }
+    /// <summary>Each page's form and page in it ("Application:1"), in order; empty when not known.</summary>
+    public List<string> PageMap { get; set; } = [];
+    /// <summary>Pages (1-based) already replaced by signed scans.</summary>
+    public List<int> SignedPageNumbers { get; set; } = [];
 }
 
 /// <summary>One more income of a household member: a monthly amount and its source.</summary>

@@ -11,6 +11,8 @@
 @inject FuelIntake.Core.Uploads.IPdfMerger Merger
 @inject IJSRuntime JS
 @inject ClientFiles Files
+@inject FuelIntake.Core.Import.IPdfPageImages PageImages
+@inject FuelIntake.Core.Hosting.IPrintFiles PrintFiles
 
 @{ var errors = Session.Issues.Count(i => i.Severity == IssueSeverity.Error); }
 <h1>Print packets</h1>
@@ -46,12 +48,49 @@
 <section class="card forms-to-sign">
     <h2>Forms to sign</h2>
     <p class="note">The client signs @(Session.HasStateReview ? "Intake pages 1–2, the Application, the Income/Expense Worksheet and the 201SF" : "Intake pages 1–2, the Application and the Income/Expense Worksheet").
-        <strong>Save the forms to sign</strong> saves each packet (as the GoEngage upload expects) and opens them to print. When the signed
-        pages come back, scan each packet and add it here: the signed copy takes the unsigned PDF's place.</p>
+        <strong>Save the forms to sign</strong> saves each packet (as the GoEngage upload expects) and opens them to print;
+        <strong>Print only the pages to sign</strong> saves the packets the same way but prints just the pages with a signature line.
+        When the signed pages come back, scan them as one PDF (a whole packet, one form, or a mixed stack) and use
+        <strong>Add signed pages</strong>: each page goes back in its place in its packet, and the unsigned page is gone.</p>
     <div class="actions">
-        <button disabled="@(signBusy || busy)" @onclick="SaveFormsToSign">@(signBusy && signFor is null ? "Saving…" : "Save the forms to sign")</button>
-        <span class="note small">@string.Join(" + ", FuelIntake.Core.Packets.Signing.SignaturePacks(Session.HasStateReview).Select(p => p.Name))</span>
+        <button disabled="@(signBusy || busy)" @onclick="SaveFormsToSign">Save the forms to sign</button>
+        <button class="secondary" disabled="@(signBusy || busy)" @onclick="PrintPagesToSign"
+                title="Saves the packets, then prints only the pages the client signs">Print only the pages to sign</button>
+        <button class="secondary" disabled="@(signBusy || waitingSigned.Count == 0)" @onclick="PickSignedPages"
+                title="A scan of signed pages: a whole packet, one form, or a mixed stack. Each page is matched by its page code.">Add signed pages…</button>
     </div>
+    <p class="note small">@string.Join(" + ", FuelIntake.Core.Packets.Signing.SignaturePacks(Session.HasStateReview).Select(p => p.Name)).
+        Pages the client signs carry small squares along the bottom edge (a page code): the app uses them to put each signed page back in its place.</p>
+    @if (review is { } pagesToReview)
+    {
+        <div class="sign-review">
+            <h3>Check where each scanned page goes (@reviewScan?.Name)</h3>
+            <div class="sign-pages">
+                @foreach (var p in pagesToReview)
+                {
+                    var sp = p;
+                    <div class="sign-page @(sp.Choice.Length > 0 ? "placed" : sp.Blank ? "blank" : "left")">
+                        @if (sp.Thumb is not null) { <img src="@sp.Thumb" alt="Scan page @(sp.Index + 1)" /> }
+                        <div class="sign-page-info">
+                            <strong>Scan page @(sp.Index + 1)</strong>
+                            <select value="@sp.Choice" @onchange="e => sp.Choice = e.Value?.ToString() ?? string.Empty">
+                                <option value="">Leave it out</option>
+                                @foreach (var spot in reviewSpots)
+                                {
+                                    <option value="@spot.Key">@spot.Label</option>
+                                }
+                            </select>
+                            @if (sp.Note is not null && sp.Choice.Length == 0) { <span class="note small">@sp.Note</span> }
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="actions">
+                <button disabled="@signBusy" @onclick="ApplySignedPages">@(signBusy ? "Putting them in…" : "Put the signed pages in")</button>
+                <button class="link" disabled="@signBusy" @onclick="() => { review = null; reviewScan = null; }">Cancel</button>
+            </div>
+        </div>
+    }
     @if (waitingSigned.Count > 0)
     {
         <ul class="waiting-signed">
@@ -61,8 +100,14 @@
                 <li>
                     <span class="badge waiting">waiting for signatures</span>
                     <strong>@file</strong>
-                    <span class="note small">printed @w.PrintedAt.ToLocalTime().ToString("M/d h:mm tt")@(w.Pages > 0 ? $", {w.Pages} pages" : "")</span>
-                    <button class="small" disabled="@signBusy" @onclick="() => PickSignedCopy(file)">Add the signed copy…</button>
+                    <span class="note small">printed @w.PrintedAt.ToLocalTime().ToString("M/d h:mm tt")@(w.Pages > 0 ? $", {w.Pages} pages" : "")
+                        @if (w.SignedPageNumbers.Count > 0)
+                        {
+                            <text> · signed so far: page@(w.SignedPageNumbers.Count == 1 ? "" : "s") @string.Join(", ", w.SignedPageNumbers); still to come: @string.Join(", ", FuelIntake.Core.Packets.SignedPages.StillToSign(w))</text>
+                        }
+                    </span>
+                    <button class="link" disabled="@signBusy" @onclick="() => PickSignedCopy(file)" title="The whole packet, signed and scanned in order: it replaces this PDF">Whole signed packet…</button>
+                    <button class="link" disabled="@signBusy" @onclick="() => MarkSigned(file)" title="All its signatures are in (the other pages need none)">Mark signed</button>
                     @if (signFor == file && signCheck is not null)
                     {
                         <div class="sign-check">
@@ -358,12 +403,16 @@
     /// Prints these forms to a PDF in the client's files. Refuses to replace a signed copy. A PDF with forms the client
     /// signs is recorded as waiting for its signed copy. Returns where it was saved.
     /// </summary>
-    private async Task<string> SaveFormsAsync(IReadOnlyList<FormId> forms, string name)
+    /// <summary>The pages the client signs carry page codes with a new printout id, so a scan of them can be put back
+    /// page by page. Returns where it was saved and that id.</summary>
+    private async Task<(string At, int? PrintId)> SaveFormsAsync(IReadOnlyList<FormId> forms, string name)
     {
         if (FuelIntake.Core.Packets.Signing.IsSigned(Session.Record!, name) && (await Session.ClientFilesAsync()).Contains(name, StringComparer.OrdinalIgnoreCase))
             throw new InvalidOperationException($"{name} is the client's signed copy: saving would replace it with an unsigned one. Change the file name.");
         var html = await Renderer.RenderAsync(Context(), forms, Path.GetFileNameWithoutExtension(name));
-        var pdf = await Printer.PrintAsync(html);
+        int? printId = forms.Any(FuelIntake.Core.Packets.PageCodes.HasPageCodes) ? FuelIntake.Core.Packets.PageCodes.NewPrintId() : null;
+        var (marked, pageMap) = FuelIntake.Core.Packets.PageCodes.Mark(html, _ => printId);
+        var pdf = await Printer.PrintAsync(marked);
         var at = await Output.SaveAsync(Session.Folder!.Id, name, pdf);
         var saved = Path.GetFileName(at);
         await Files.SavedAsync(saved, pdf);
@@ -371,9 +420,9 @@
         {
             int pages;
             try { pages = await Merger.PageCountAsync(pdf); } catch (Exception) { pages = 0; }
-            await Session.PrintedForSigningAsync(saved, forms, pages);
+            await Session.PrintedForSigningAsync(saved, forms, pages, printId, pageMap);
         }
-        return at;
+        return (at, printId);
     }
 
     // ---- forms to sign
@@ -399,7 +448,7 @@
             {
                 var forms = PacketCatalog.FormsFor(pack, r.Application.CrisisType);
                 var name = Name(pack.FileNamePattern) + ".pdf";
-                saved.Add(Path.GetFileName(await SaveFormsAsync(forms, name)));
+                saved.Add(Path.GetFileName((await SaveFormsAsync(forms, name)).At));
             }
             signMessage = $"Saved {string.Join(", ", saved)}. Print them for the client to sign; when the signed pages come back, scan each packet and add it below.";
             if (openAfter) foreach (var f in saved) await Output.OpenAsync(await Output.LocateAsync(Session.Folder!.Id, f));
@@ -410,6 +459,152 @@
             signMessage = (saved.Count > 0 ? $"Saved {string.Join(", ", saved)}, then stopped: " : "Couldn't save the forms to sign: ") + ex.Message;
         }
         finally { signBusy = false; await LoadUploadsAsync(); }
+    }
+
+    /// <summary>
+    /// Saves the packets as "Save the forms to sign" does (without opening them), then prints only the pages the client
+    /// signs, each with its packet's page codes, so the signed stack can be put back page by page.
+    /// </summary>
+    private async Task PrintPagesToSign()
+    {
+        signBusy = true; signMessage = null; signError = false;
+        var saved = new List<string>();
+        try
+        {
+            await Session.SaveAsync();
+            var r = Session.Record!;
+            var printIdOf = new Dictionary<FormId, int?>();
+            foreach (var pack in FuelIntake.Core.Packets.Signing.SignaturePacks(Session.HasStateReview))
+            {
+                var forms = PacketCatalog.FormsFor(pack, r.Application.CrisisType);
+                var (at, id) = await SaveFormsAsync(forms, Name(pack.FileNamePattern) + ".pdf");
+                saved.Add(Path.GetFileName(at));
+                foreach (var f in forms.Where(FuelIntake.Core.Packets.Signing.NeedsSignature)) printIdOf[f] = id;
+            }
+            var toSign = printIdOf.Keys.OrderBy(f => (int)f).ToList();
+            var html = await Renderer.RenderAsync(Context(), toSign, "Pages to sign");
+            var (marked, _) = FuelIntake.Core.Packets.PageCodes.Mark(html, f => printIdOf.GetValueOrDefault(f));
+            var pdf = await Printer.PrintAsync(marked);
+            await PrintFiles.OpenAsync(Name("{Initial}_{Last}_pages_to_sign_{Date}") + ".pdf", pdf);
+            signMessage = $"Saved {string.Join(", ", saved)} and opened just the pages to sign ({string.Join(", ", toSign.Select(PacketCatalog.Title))}) to print. "
+                + "That printout isn't kept: when the signed pages come back, scan them as one PDF and use Add signed pages.";
+        }
+        catch (Exception ex)
+        {
+            signError = true;
+            signMessage = (saved.Count > 0 ? $"Saved {string.Join(", ", saved)}, then stopped: " : "Couldn't print the pages to sign: ") + ex.Message;
+        }
+        finally { signBusy = false; await LoadUploadsAsync(); }
+    }
+
+    // ---- adding a scan of signed pages: each page read, matched, shown for a check, then put in place
+
+    private sealed class ReviewPage
+    {
+        public int Index { get; init; }
+        public string? Thumb { get; init; }
+        public string? Note { get; init; }
+        public bool Blank { get; init; }
+        /// <summary>The spot it goes in (<see cref="FuelIntake.Core.Packets.PageSpot.Key"/>), or "" to leave it out.</summary>
+        public string Choice { get; set; } = "";
+    }
+
+    private List<ReviewPage>? review;
+    private IReadOnlyList<FuelIntake.Core.Packets.PageSpot> reviewSpots = [];
+    private FuelIntake.Core.Documents.PickedFile? reviewScan;
+
+    private async Task PickSignedPages()
+    {
+        signBusy = true; signMessage = null; signError = false; review = null; reviewScan = null;
+        try
+        {
+            var picked = await Picker.PickPdfsAsync();
+            if (picked.Count == 0) return;
+            if (picked.Count > 1) throw new InvalidOperationException("Pick one scan (all the signed pages in one PDF).");
+            var scan = picked[0];
+            if (scan.Content.Length > FuelIntake.Core.Documents.ClientDocuments.MaxBytes) throw new InvalidOperationException($"{scan.Name} is bigger than {FuelIntake.Core.Documents.ClientDocuments.MaxBytes / 1024 / 1024} MB.");
+            if (!FuelIntake.Core.Documents.ClientDocuments.IsPdf(scan.Content)) throw new InvalidOperationException($"{scan.Name} isn't a PDF.");
+
+            var pages = new List<FuelIntake.Core.Packets.ScannedPage>();
+            var thumbs = new List<string?>();
+            IReadOnlyList<FuelIntake.Core.Import.GrayImage> images = [];
+            if (PageImages.Available)
+            {
+                try { images = await PageImages.RenderAsync(scan.Content); }
+                catch (Exception) { images = []; } // can't render: placed by hand
+            }
+            if (images.Count > 0)
+                for (var i = 0; i < images.Count; i++)
+                {
+                    pages.Add(new(i, FuelIntake.Core.Packets.PageCodes.Read(images[i]), FuelIntake.Core.Packets.SignedPages.IsBlank(images[i])));
+                    thumbs.Add("data:image/png;base64," + Convert.ToBase64String(FuelIntake.Core.Import.GrayPng.Thumbnail(images[i])));
+                }
+            else
+            {
+                var count = await Merger.PageCountAsync(scan.Content);
+                for (var i = 0; i < count; i++) { pages.Add(new(i, null, false)); thumbs.Add(null); }
+            }
+
+            var plan = FuelIntake.Core.Packets.SignedPages.Plan(pages, waitingSigned);
+            reviewSpots = plan.Spots;
+            review = pages.Select(p =>
+            {
+                var placed = plan.Placed.FirstOrDefault(x => x.ScanPage == p.Index);
+                var left = plan.LeftOut.FirstOrDefault(x => x.ScanPage == p.Index);
+                return new ReviewPage
+                {
+                    Index = p.Index, Thumb = thumbs[p.Index], Blank = p.Blank, Note = left?.Reason,
+                    Choice = placed is null ? "" : $"{placed.FileName}|{placed.TargetPage}",
+                };
+            }).ToList();
+            reviewScan = scan;
+            if (images.Count == 0) signMessage = "This computer can't read the page codes here: choose where each page goes.";
+        }
+        catch (Exception ex) { signError = true; signMessage = "Couldn't read the scan: " + ex.Message; review = null; }
+        finally { signBusy = false; }
+    }
+
+    private async Task ApplySignedPages()
+    {
+        if (review is null || reviewScan is not { } scan) return;
+        var chosen = review.Where(p => p.Choice.Length > 0).ToList();
+        var twice = chosen.GroupBy(p => p.Choice).FirstOrDefault(g => g.Count() > 1);
+        if (twice is not null)
+        {
+            signError = true;
+            signMessage = $"Scan pages {string.Join(" and ", twice.Select(p => p.Index + 1))} are both set to the same page: pick one.";
+            return;
+        }
+        if (chosen.Count == 0) { signError = true; signMessage = "No page is set to go anywhere."; return; }
+        signBusy = true; signMessage = null; signError = false;
+        var done = new List<string>();
+        try
+        {
+            foreach (var file in chosen.GroupBy(p => p.Choice.Split('|')[0]))
+            {
+                var fileName = file.Key;
+                var placements = file.Select(p => new FuelIntake.Core.Packets.PagePlacement(p.Index, fileName, int.Parse(p.Choice.Split('|')[1]), "")).ToList();
+                var target = await File.ReadAllBytesAsync(await Output.LocateAsync(Session.Folder!.Id, fileName));
+                var pageCount = await Merger.PageCountAsync(target);
+                var pages = FuelIntake.Core.Packets.SignedPages.Compose(pageCount, placements).Select(x => (x.Scan ? 1 : 0, x.Index)).ToList();
+                var pdf = await Merger.ComposeAsync([target, scan.Content], pages);
+                await Output.SaveAsync(Session.Folder!.Id, fileName, pdf);
+                await Files.SavedAsync(fileName, pdf);
+                var signedNow = await Session.SignedPagesAddedAsync(fileName, placements.Select(p => p.TargetPage).ToList());
+                done.Add($"{fileName}: page{(placements.Count == 1 ? "" : "s")} {string.Join(", ", placements.Select(p => p.TargetPage).Order())}{(signedNow ? " (now fully signed)" : "")}");
+            }
+            signMessage = "Signed pages put in place. " + string.Join("; ", done) + ".";
+            review = null; reviewScan = null;
+        }
+        catch (Exception ex) { signError = true; signMessage = (done.Count > 0 ? $"Done: {string.Join("; ", done)}. Then stopped: " : "Couldn't put the signed pages in: ") + ex.Message; }
+        finally { signBusy = false; await LoadUploadsAsync(); }
+    }
+
+    private async Task MarkSigned(string fileName)
+    {
+        try { await Session.MarkSignedAsync(fileName); signMessage = $"{fileName} marked signed."; signError = false; }
+        catch (Exception ex) { signError = true; signMessage = ex.Message; }
+        await LoadUploadsAsync();
     }
 
     /// <summary>Staff pick the signed scan for a PDF: checked (a PDF, its pages), then it takes the PDF's place.</summary>
@@ -648,7 +843,7 @@
         try
         {
             await Session.SaveAsync();
-            savedAt = await SaveFormsAsync(Ordered, ClientFolders.SafeName(fileName.Trim()) + ".pdf");
+            savedAt = (await SaveFormsAsync(Ordered, ClientFolders.SafeName(fileName.Trim()) + ".pdf")).At;
             message = $"Saved {Path.GetFileName(savedAt)} ({selected.Count} form{(selected.Count == 1 ? "" : "s")})."
                 + (Ordered.Any(FuelIntake.Core.Packets.Signing.NeedsSignature) ? " It has forms the client signs: add the signed copy under Forms to sign when it's back." : "");
             isError = false;

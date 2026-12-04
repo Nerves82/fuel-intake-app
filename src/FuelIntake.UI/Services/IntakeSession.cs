@@ -243,10 +243,11 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
     }
 
     /// <summary>A PDF with forms the client signs was saved: it waits for its signed copy.</summary>
-    public async Task PrintedForSigningAsync(string fileName, IEnumerable<FuelIntake.Core.Packets.FormId> forms, int pages)
+    public async Task PrintedForSigningAsync(string fileName, IEnumerable<FuelIntake.Core.Packets.FormId> forms, int pages,
+        int? printId = null, IReadOnlyList<FuelIntake.Core.Packets.PageRef?>? pageMap = null)
     {
         if (Record is null) return;
-        FuelIntake.Core.Packets.Signing.Printed(Record, fileName, forms, pages, Me, clock.GetLocalNow());
+        FuelIntake.Core.Packets.Signing.Printed(Record, fileName, forms, pages, Me, clock.GetLocalNow(), printId, pageMap);
         HasUnsavedChanges = true;
         Notify();
         await SaveAsync();
@@ -257,6 +258,27 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
     {
         if (Record is null) return;
         FuelIntake.Core.Packets.Signing.Signed(Record, fileName, pages, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+    }
+
+    /// <summary>Signed pages were put into a waiting PDF. True when it's now fully signed.</summary>
+    public async Task<bool> SignedPagesAddedAsync(string fileName, IReadOnlyCollection<int> pages)
+    {
+        if (Record is null) return false;
+        var done = FuelIntake.Core.Packets.SignedPages.Apply(Record, fileName, pages, Me, clock.GetLocalNow());
+        HasUnsavedChanges = true;
+        Notify();
+        await SaveAsync();
+        return done;
+    }
+
+    /// <summary>Staff say a waiting PDF's signatures are all in.</summary>
+    public async Task MarkSignedAsync(string fileName)
+    {
+        if (Record is null) return;
+        FuelIntake.Core.Packets.Signing.MarkSigned(Record, fileName, Me, clock.GetLocalNow());
         HasUnsavedChanges = true;
         Notify();
         await SaveAsync();
