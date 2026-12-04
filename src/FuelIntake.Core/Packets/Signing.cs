@@ -11,6 +11,20 @@ namespace FuelIntake.Core.Packets;
 public static class Signing
 {
     /// <summary>Forms with a line for the client's signature (Steve: not ACCESS, the Fuel Order or the Pledge).</summary>
+    /// <summary>
+    /// Forms the client signs (the workbook's cover sheet checklist, "Client sig"; the state's 201SF too). The ACCESS
+    /// Verification, Fuel Order and Electric Pledge aren't signed by the client.
+    /// </summary>
+    public static bool ClientSigns(FormId f) => NeedsSignature(f);
+
+    /// <summary>
+    /// Forms staff sign or initial (the workbook's cover sheet checklist, "Staff sig"; the state's Expedited Seasonal
+    /// Fuel cover is "Signed by CF Worker"; Steve: staff sign the 201SF too).
+    /// </summary>
+    public static bool StaffSigns(FormId f) =>
+        f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.Access or FormId.IncomeExpense
+            or FormId.FuelOrder or FormId.ElectricPledge or FormId.ExpeditedSeasonalFuel or FormId.EligibilityReview201SF;
+
     public static bool NeedsSignature(FormId f) =>
         f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.IncomeExpense or FormId.EligibilityReview201SF;
 

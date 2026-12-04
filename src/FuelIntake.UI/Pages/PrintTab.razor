@@ -791,7 +791,7 @@
         if (index >= 0)
         {
             var pack = PacketCatalog.Packs[index];
-            selected = PacketCatalog.FormsFor(pack, r.Application.CrisisType).ToHashSet();
+            selected = PacketCatalog.FormsFor(pack, r.Application.CrisisType, Session.HasStateReview).ToHashSet();
             fileName = Name(pack.FileNamePattern);
         }
         else fileName = Name(PacketCatalog.CustomPattern(selected));

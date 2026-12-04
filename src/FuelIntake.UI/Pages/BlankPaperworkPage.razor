@@ -123,7 +123,7 @@
     private void PickPack(int index)
     {
         packIndex = index;
-        if (index >= 0) selected = PacketCatalog.FormsFor(PacketCatalog.Packs[index], null).ToHashSet();
+        if (index >= 0) selected = PacketCatalog.FormsFor(PacketCatalog.Packs[index], null, stateReview: true).ToHashSet();
         Rename(); Clear();
     }
 

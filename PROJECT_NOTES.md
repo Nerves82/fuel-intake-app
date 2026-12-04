@@ -825,6 +825,18 @@ Small deliberate changes from the workbook:
 - The app's save always stands. The List is checked before saving: if it can't be reached, nothing is saved until staff
   pick Try again / Save in the app only / Cancel. If one row is refused, the others are still done and the message names it.
 
+## "Forms the client signs" pack and signature badges (2026-12-04)
+
+- Steve: a pack in the print pack picker that selects only the forms that need signing, and badges (like "staff only")
+  for forms the client signs and forms staff sign.
+- Pack **Forms the client signs**: Intake p.1, Intake p.2, Application, Income/Expense, plus the 201SF when the client has
+  the 201SF tab (always, for blank paperwork). File name `{Initial}_{Last}_forms_to_sign_{Date}`; it can be uploaded to GoEngage.
+- Badges in "Forms in this PDF" (Print tab and Blank paperwork), from the workbook cover sheet's checklist:
+  - **client signs** (`Signing.ClientSigns`): Intake p.1, Intake p.2, Application, Income/Expense, 201SF.
+  - **staff signs** (`Signing.StaffSigns`): Intake p.1, Intake p.2, Application, ACCESS (staff initials),
+    Income/Expense, Fuel Order, Electric Pledge, Expedited Seasonal Fuel cover ("Signed by CF Worker"), and the 201SF
+    (Steve, Dec 4: staff sign the 201SF).
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and
