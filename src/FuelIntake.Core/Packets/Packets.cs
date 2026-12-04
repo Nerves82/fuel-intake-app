@@ -12,8 +12,9 @@ public enum FormId { CoverSheet, GoEngageData, IntakePage1, IntakePage2, Applica
 /// <param name="Forms">Forms always included.</param>
 /// <param name="AddsFuelOrderOrPledge">Adds the Fuel Order, or the Electric Pledge for a disconnect notice.</param>
 /// <param name="StaffOnly">Contains SSNs and income: never upload to GoEngage.</param>
+/// <param name="AddsStateReview">Adds the state's 201SF when the client has the 201SF tab (a blank pack always has it).</param>
 public sealed record PacketDefinition(string Name, string FileNamePattern, IReadOnlyList<FormId> Forms,
-    bool AddsFuelOrderOrPledge = false, bool StaffOnly = false);
+    bool AddsFuelOrderOrPledge = false, bool StaffOnly = false, bool AddsStateReview = false);
 
 public static class PacketCatalog
 {
@@ -39,9 +40,14 @@ public static class PacketCatalog
         "Expedited Seasonal Fuel Request (state cover + 201SF)", "{Initial}_{Last}_expedited_seasonal_fuel_{Date}",
         [FormId.ExpeditedSeasonalFuel, FormId.EligibilityReview201SF]);
 
+    /// <summary>Only the forms the client signs (<see cref="Signing.ClientSigns"/>), to print for the signing visit.</summary>
+    public static readonly PacketDefinition FormsToSign = new(
+        "Forms the client signs", "{Initial}_{Last}_forms_to_sign_{Date}",
+        AllForms.Where(f => Signing.ClientSigns(f) && f != FormId.EligibilityReview201SF).ToList(), AddsStateReview: true);
+
     public static readonly PacketDefinition All = new("All forms", "{Initial}_{Last}_all_forms_{Date}", AllForms, StaffOnly: true);
 
-    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, All];
+    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, FormsToSign, All];
 
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";
@@ -110,11 +116,13 @@ public static class PacketCatalog
     public static bool IsStaffOnly(FormId f) => f is FormId.CoverSheet or FormId.GoEngageData;
 
     /// <summary>The forms a packet prints for this crisis type, in packet order.</summary>
-    public static IReadOnlyList<FormId> FormsFor(PacketDefinition pack, string? crisisType)
+    /// <param name="stateReview">The client has the 201SF tab (or it's blank paperwork): packs that add the 201SF do.</param>
+    public static IReadOnlyList<FormId> FormsFor(PacketDefinition pack, string? crisisType, bool stateReview = false)
     {
         var forms = new List<FormId>(pack.Forms);
         if (pack.AddsFuelOrderOrPledge)
             forms.Add(crisisType?.Trim() == CrisisTypes.DisconnectNotice ? FormId.ElectricPledge : FormId.FuelOrder);
+        if (pack.AddsStateReview && stateReview) forms.Add(FormId.EligibilityReview201SF);
         return forms.Distinct().OrderBy(f => (int)f).ToList();
     }
 
