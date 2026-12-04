@@ -43,12 +43,11 @@ public class UploadPacksTests
     }
 
     [Fact]
-    public void FreshForms_NeverStaffOnly_AndTheFuelOrderOrPledgeFollowsTheCrisis()
+    public void FreshForms_SkipFormsTheAppNoLongerHas_AndTheFuelOrderOrPledgeFollowsTheCrisis()
     {
         var pack = new UploadPack { Forms = ["CoverSheet", "Application", "NoSuchForm"], AddsFuelOrderOrPledge = true };
         Assert.Equal("Application,FuelOrder", string.Join(",", UploadPacks.FormsFor(pack, "No Heat")));
         Assert.Equal("Application,ElectricPledge", string.Join(",", UploadPacks.FormsFor(pack, FuelIntake.Core.Lists.CrisisTypes.DisconnectNotice)));
-        Assert.DoesNotContain(FormId.GoEngageData, UploadPacks.AllowedForms);
     }
 
     [Fact]

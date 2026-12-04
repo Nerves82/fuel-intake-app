@@ -61,7 +61,6 @@ public class ExpeditedSeasonalFuelTests
         Assert.Equal("ExpeditedSeasonalFuel,EligibilityReview201SF",
             string.Join(",", PacketCatalog.FormsFor(PacketCatalog.ExpeditedSeasonalFuel, null)));
         Assert.Equal("T_Sampleton_expedited_seasonal_fuel_12_02_26.pdf", ExpeditedSeasonalFuelEmail.PdfFileName(r, new DateOnly(2026, 12, 2)));
-        Assert.False(PacketCatalog.IsStaffOnly(FormId.ExpeditedSeasonalFuel));
     }
 
     [Fact]

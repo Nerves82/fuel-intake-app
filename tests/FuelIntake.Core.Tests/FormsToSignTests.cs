@@ -31,7 +31,7 @@ public class FormsToSignTests
     public void Pack_IsUploadable_AndKeepsTheDefaultPackFirst()
     {
         Assert.False(GoEngageUploads.IsStaffOnly("T_Sampleton_forms_to_sign_12_04_26.pdf"));
-        Assert.Equal(2, PacketCatalog.Packs.ToList().IndexOf(PacketCatalog.ApplicationPack)); // the tabs' default
+        Assert.Contains(PacketCatalog.DefaultPack, PacketCatalog.Packs); // the tabs' default
     }
 
     [Theory]
@@ -47,8 +47,6 @@ public class FormsToSignTests
     [InlineData(FormId.PartnersRelease, true, false)]
     [InlineData(FormId.ThreeSquaresRelease, true, false)]
     [InlineData(FormId.StatementOfUnderstanding, true, true)]
-    [InlineData(FormId.CoverSheet, false, false)]
-    [InlineData(FormId.GoEngageData, false, false)]
     public void WhoSigns(FormId form, bool client, bool staff)
     {
         Assert.Equal(client, Signing.ClientSigns(form));

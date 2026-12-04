@@ -7,7 +7,8 @@ namespace FuelIntake.Core.Packets;
 /// <remarks>Saved by name (never by number), so new forms can go in packet order.</remarks>
 public enum FormId
 {
-    CoverSheet, GoEngageData, IntakePage1, IntakePage2, Application, Access, IncomeExpense,
+    // (the staff-only Cover Sheet and GoEngage Data forms were dropped, Dec 2026)
+    IntakePage1, IntakePage2, Application, Access, IncomeExpense,
     // the four consent forms signed with every application (cover sheet checklist #6–9)
     NekcaConsent, PartnersRelease, ThreeSquaresRelease, StatementOfUnderstanding,
     FuelOrder, ElectricPledge, ExpeditedSeasonalFuel, EligibilityReview201SF,
@@ -26,10 +27,6 @@ public sealed record PacketDefinition(string Name, string FileNamePattern, IRead
 public static class PacketCatalog
 {
     public static readonly IReadOnlyList<FormId> AllForms = Enum.GetValues<FormId>();
-
-    public static readonly PacketDefinition CoverAndGoEngage = new(
-        "Cover Sheet + GoEngage Data (staff only - do not upload)", "{Initial}_{Last}_cover_sheet_{Date}",
-        [FormId.CoverSheet, FormId.GoEngageData], StaffOnly: true);
 
     public static readonly PacketDefinition IntakePackage = new(
         "Intake Form Package", "{Initial}_{Last}_signed_intake_{Date}", [FormId.IntakePage1, FormId.IntakePage2]);
@@ -57,25 +54,32 @@ public static class PacketCatalog
         "Consent forms (NEKCA, Community Partners, 3SquaresVT, Statement of Understanding)", "{Initial}_{Last}_consent_forms_{Date}",
         [FormId.NekcaConsent, FormId.PartnersRelease, FormId.ThreeSquaresRelease, FormId.StatementOfUnderstanding]);
 
+    /// <summary>Every form. Never uploaded: a print of everything isn't a GoEngage packet (and older ones held the cover sheet).</summary>
     public static readonly PacketDefinition All = new("All forms", "{Initial}_{Last}_all_forms_{Date}", AllForms, StaffOnly: true);
 
-    public static readonly IReadOnlyList<PacketDefinition> Packs = [CoverAndGoEngage, IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, ConsentForms, FormsToSign, All];
+    /// <summary>The pack the Print tab and Blank paperwork start on.</summary>
+    public static readonly PacketDefinition DefaultPack = ApplicationPack;
+
+    public static readonly IReadOnlyList<PacketDefinition> Packs = [IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, ConsentForms, FormsToSign, All];
 
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";
 
-    /// <summary>A custom selection with a staff-only form in it, named so it's never copied for upload to GoEngage.</summary>
+    /// <summary>
+    /// What a custom selection with the (since dropped) Cover Sheet or GoEngage Data was named: older PDFs with this name
+    /// are still never copied for upload to GoEngage.
+    /// </summary>
     public const string CustomStaffOnlyFileNamePattern = "{Initial}_{Last}_staff_only_forms_{Date}";
 
     /// <summary>
     /// The file name pattern for a custom selection of these forms: one form is named after it
-    /// ("{Initial}_{Last}_fuel_order_{Date}"), several are "forms" (or "staff_only_forms" with a staff-only one).
+    /// ("{Initial}_{Last}_fuel_order_{Date}"), several are "forms".
     /// </summary>
     public static string CustomPattern(IEnumerable<FormId> forms)
     {
         var list = forms.Distinct().ToList();
         if (list.Count == 1) return SingleFormPattern(list[0]);
-        return list.Any(IsStaffOnly) ? CustomStaffOnlyFileNamePattern : CustomFileNamePattern;
+        return CustomFileNamePattern;
     }
 
     /// <summary>
@@ -84,8 +88,6 @@ public static class PacketCatalog
     /// </summary>
     public static string FileSlug(FormId f) => f switch
     {
-        FormId.CoverSheet => "cover_sheet",
-        FormId.GoEngageData => "goengage_data",
         FormId.IntakePage1 => "intake_page_1",
         FormId.IntakePage2 => "intake_page_2",
         FormId.Application => "application",
@@ -114,8 +116,6 @@ public static class PacketCatalog
     /// <summary>Name shown in the form picker.</summary>
     public static string Title(FormId f) => f switch
     {
-        FormId.CoverSheet => "Cover Sheet",
-        FormId.GoEngageData => "GoEngage Data",
         FormId.IntakePage1 => "Intake page 1",
         FormId.IntakePage2 => "Intake page 2",
         FormId.Application => "Application",
@@ -132,8 +132,6 @@ public static class PacketCatalog
         _ => f.ToString(),
     };
 
-    /// <summary>Staff-only forms (SSNs and income).</summary>
-    public static bool IsStaffOnly(FormId f) => f is FormId.CoverSheet or FormId.GoEngageData;
 
     /// <summary>The forms a packet prints for this crisis type, in packet order.</summary>
     /// <param name="stateReview">The client has the 201SF tab (or it's blank paperwork): packs that add the 201SF do.</param>

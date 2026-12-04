@@ -15,17 +15,16 @@ public class SingleFormNameTests
         Assert.Equal("T_Sampleton_fuel_order_12_03_26", Name(PacketCatalog.CustomPattern([FormId.FuelOrder])));
         Assert.Equal("T_Sampleton_access_verification_12_03_26", Name(PacketCatalog.CustomPattern([FormId.Access])));
         Assert.Equal("T_Sampleton_forms_12_03_26", Name(PacketCatalog.CustomPattern([FormId.FuelOrder, FormId.Access])));
-        Assert.Equal("T_Sampleton_staff_only_forms_12_03_26", Name(PacketCatalog.CustomPattern([FormId.CoverSheet, FormId.Access])));
         Assert.Equal(PacketCatalog.CustomFileNamePattern, PacketCatalog.CustomPattern([]));
     }
 
     [Fact]
-    public void EveryForm_HasItsOwnName_AndStaffOnlyOnesAreNeverUploaded()
+    public void EveryForm_HasItsOwnName_AndCanBeUploaded()
     {
         var names = PacketCatalog.AllForms.Select(f => Name(PacketCatalog.SingleFormPattern(f)) + ".pdf").ToList();
         Assert.Equal(names.Count, names.Distinct().Count());
         foreach (var f in PacketCatalog.AllForms)
-            Assert.Equal(PacketCatalog.IsStaffOnly(f), GoEngageUploads.IsStaffOnly(Name(PacketCatalog.SingleFormPattern(f)) + ".pdf"));
+            Assert.False(GoEngageUploads.IsStaffOnly(Name(PacketCatalog.SingleFormPattern(f)) + ".pdf"));
     }
 
     [Fact]

@@ -28,14 +28,9 @@
             <label class="check">
                 <input type="checkbox" checked="@Selected.Contains(form)" @onchange="e => FormToggled.InvokeAsync((form, e.Value is true))" />
                 <span>@PacketCatalog.Title(form)</span>
-                @if (PacketCatalog.IsStaffOnly(form)) { <span class="badge staff">staff only</span> }
                 @if (Signing.ClientSigns(form)) { <span class="badge client-signs" title="The client signs this form">client signs</span> }
                 @if (Signing.StaffSigns(form)) { <span class="badge staff-signs" title="Staff sign or initial this form">staff signs</span> }
             </label>
-        }
-        @if (StaffOnlyWarning && Selected.Any(PacketCatalog.IsStaffOnly))
-        {
-            <p class="note warn">Contains SSNs and income — keep with the file, don't upload to GoEngage.</p>
         }
     </section>
 </div>
@@ -48,8 +43,6 @@
     [Parameter] public EventCallback<(FormId Form, bool On)> FormToggled { get; set; }
     /// <summary>Shown under the packs (how a pack's choice differs here).</summary>
     [Parameter] public string? PackNote { get; set; }
-    /// <summary>Warn that staff-only forms hold SSNs and income (a client's forms; not blank ones).</summary>
-    [Parameter] public bool StaffOnlyWarning { get; set; } = true;
     /// <summary>Radio group name, so two pickers never share one.</summary>
     [Parameter] public string Group { get; set; } = "pack";
 }

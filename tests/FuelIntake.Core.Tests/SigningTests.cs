@@ -35,7 +35,7 @@ public class SigningTests
     {
         var r = new IntakeRecord { IsTestData = true };
         Signing.Printed(r, "T_Sampleton_fuel_assistance_12_04_26.pdf", [FormId.Application, FormId.Access, FormId.IncomeExpense, FormId.FuelOrder], 6, Pat, At);
-        Signing.Printed(r, "T_Sampleton_cover_sheet_12_04_26.pdf", [FormId.CoverSheet, FormId.GoEngageData], 2, Pat, At);  // nothing to sign
+        Signing.Printed(r, "T_Sampleton_cover_sheet_12_04_26.pdf", [FormId.Access, FormId.FuelOrder], 2, Pat, At);  // nothing to sign
         var files = new[] { "T_Sampleton_fuel_assistance_12_04_26.pdf", "T_Sampleton_cover_sheet_12_04_26.pdf" };
 
         var waiting = Assert.Single(Signing.Waiting(r, files));

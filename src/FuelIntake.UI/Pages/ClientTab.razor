@@ -6,7 +6,7 @@
 
 <Section Title="Application & staff">
     <DateBox Label="Application date" @bind-Value="r.Staff.AppDate" Hint="Used as the date on every form." />
-    <TextBox Label="Case / file # (GoEngage)" @bind-Value="r.Staff.CaseNumber" Hint="Optional. Prints on the cover sheet." />
+    <TextBox Label="Case / file # (GoEngage)" @bind-Value="r.Staff.CaseNumber" Hint="Optional. Kept with the case." />
     <SelectBox Label="Staff name" @bind-Value="r.Staff.StaffName" Options="StaffNames" AllowOther="true"
                NotOnListNote="Not on the Staff list: phone and email won't fill in." />
     <CalcValue Label="Staff initials (used on forms)" Value="@calc.StaffInitials" />

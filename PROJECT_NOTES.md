@@ -855,6 +855,15 @@ Small deliberate changes from the workbook:
 - File names contain consent / release / understanding / 3squares, so the GoEngage upload puts them in the
   "Consent Forms Pack".
 
+## Cover Sheet and GoEngage Data dropped (2026-12-04)
+
+- Steve: "the cover sheet and GoEngage data forms can go away, we don't need them anymore."
+- Removed: both forms, their pack ("Cover Sheet + GoEngage Data"), the "staff only" form badge and warning. `FormId` no
+  longer has `CoverSheet` / `GoEngageData` (forms are saved by name; upload packs naming them just skip them).
+- Kept: the GoEngage upload still never copies older `cover_sheet`, `goengage_data`, `staff_only_forms` and `all_forms`
+  PDFs (they hold SSNs and income). "All forms" stays out of uploads.
+- The Print tab and Blank paperwork start on `PacketCatalog.DefaultPack` (Application Forms Pack), not a pack number.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and
