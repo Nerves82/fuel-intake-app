@@ -834,8 +834,8 @@ Small deliberate changes from the workbook:
 - Badges in "Forms in this PDF" (Print tab and Blank paperwork), from the workbook cover sheet's checklist:
   - **client signs** (`Signing.ClientSigns`): Intake p.1, Intake p.2, Application, Income/Expense, 201SF.
   - **staff signs** (`Signing.StaffSigns`): Intake p.1, Intake p.2, Application, ACCESS (staff initials),
-    Income/Expense, Fuel Order, Electric Pledge, Expedited Seasonal Fuel cover ("Signed by CF Worker").
-  - Open question: does staff sign the 201SF too? Not marked until Steve says.
+    Income/Expense, Fuel Order, Electric Pledge, Expedited Seasonal Fuel cover ("Signed by CF Worker"), and the 201SF
+    (Steve, Dec 4: staff sign the 201SF).
 
 ## TODO
 

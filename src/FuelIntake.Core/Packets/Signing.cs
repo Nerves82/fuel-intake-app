@@ -19,11 +19,11 @@ public static class Signing
 
     /// <summary>
     /// Forms staff sign or initial (the workbook's cover sheet checklist, "Staff sig"; the state's Expedited Seasonal
-    /// Fuel cover is "Signed by CF Worker").
+    /// Fuel cover is "Signed by CF Worker"; Steve: staff sign the 201SF too).
     /// </summary>
     public static bool StaffSigns(FormId f) =>
         f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.Access or FormId.IncomeExpense
-            or FormId.FuelOrder or FormId.ElectricPledge or FormId.ExpeditedSeasonalFuel;
+            or FormId.FuelOrder or FormId.ElectricPledge or FormId.ExpeditedSeasonalFuel or FormId.EligibilityReview201SF;
 
     public static bool NeedsSignature(FormId f) =>
         f is FormId.IntakePage1 or FormId.IntakePage2 or FormId.Application or FormId.IncomeExpense or FormId.EligibilityReview201SF;

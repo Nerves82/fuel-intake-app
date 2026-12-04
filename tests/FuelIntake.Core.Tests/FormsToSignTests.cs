@@ -40,7 +40,7 @@ public class FormsToSignTests
     [InlineData(FormId.Access, false, true)]
     [InlineData(FormId.FuelOrder, false, true)]
     [InlineData(FormId.ElectricPledge, false, true)]
-    [InlineData(FormId.EligibilityReview201SF, true, false)]
+    [InlineData(FormId.EligibilityReview201SF, true, true)]
     [InlineData(FormId.ExpeditedSeasonalFuel, false, true)]
     [InlineData(FormId.CoverSheet, false, false)]
     [InlineData(FormId.GoEngageData, false, false)]
