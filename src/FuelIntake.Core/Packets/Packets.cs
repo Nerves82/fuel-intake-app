@@ -49,6 +49,20 @@ public static class PacketCatalog
         "Forms the client signs", "{Initial}_{Last}_forms_to_sign_{Date}",
         AllForms.Where(f => Signing.ClientSigns(f) && f != FormId.EligibilityReview201SF).ToList(), AddsStateReview: true);
 
+    /// <summary>Forms staff sign or initial (<see cref="Signing.StaffSigns"/>): the Fuel Order or Pledge for the crisis, the 201SF
+    /// when the client has it.</summary>
+    public static readonly PacketDefinition StaffSignatures = new(
+        "Forms staff sign", "{Initial}_{Last}_staff_signatures_{Date}", SignedBy(Signing.StaffSigns), AddsFuelOrderOrPledge: true, AddsStateReview: true);
+
+    /// <summary>Every form with a signature line, the client's or staff's.</summary>
+    public static readonly PacketDefinition AllSignatures = new(
+        "Every form with a signature", "{Initial}_{Last}_all_signatures_{Date}",
+        SignedBy(f => Signing.ClientSigns(f) || Signing.StaffSigns(f)), AddsFuelOrderOrPledge: true, AddsStateReview: true);
+
+    /// <summary>The forms signed by whoever <paramref name="signs"/> says, less the ones a pack adds for the client.</summary>
+    private static List<FormId> SignedBy(Func<FormId, bool> signs) =>
+        AllForms.Where(f => signs(f) && f is not (FormId.EligibilityReview201SF or FormId.FuelOrder or FormId.ElectricPledge)).ToList();
+
     /// <summary>The four consent forms signed with every application.</summary>
     public static readonly PacketDefinition ConsentForms = new(
         "Consent forms (NEKCA, Community Partners, 3SquaresVT, Statement of Understanding)", "{Initial}_{Last}_consent_forms_{Date}",
@@ -60,7 +74,7 @@ public static class PacketCatalog
     /// <summary>The pack the Print tab and Blank paperwork start on.</summary>
     public static readonly PacketDefinition DefaultPack = ApplicationPack;
 
-    public static readonly IReadOnlyList<PacketDefinition> Packs = [IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, ConsentForms, FormsToSign, All];
+    public static readonly IReadOnlyList<PacketDefinition> Packs = [IntakePackage, ApplicationPack, EligibilityReview, ExpeditedSeasonalFuel, ConsentForms, FormsToSign, StaffSignatures, AllSignatures, All];
 
     /// <summary>File name pattern for a custom selection.</summary>
     public const string CustomFileNamePattern = "{Initial}_{Last}_forms_{Date}";

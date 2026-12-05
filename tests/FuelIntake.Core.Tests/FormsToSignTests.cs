@@ -70,4 +70,30 @@ public class FormsToSignTests
             Assert.False(GoEngageUploads.IsStaffOnly(file));
         }
     }
+
+    [Fact]
+    public void StaffAndAllSignaturePacks_PickTheRightForms()
+    {
+        var staff = PacketCatalog.FormsFor(PacketCatalog.StaffSignatures, null);
+        Assert.Contains(FormId.Access, staff);
+        Assert.Contains(FormId.FuelOrder, staff);                       // the crisis's order, not the pledge too
+        Assert.DoesNotContain(FormId.ElectricPledge, staff);
+        Assert.DoesNotContain(FormId.PartnersRelease, staff);           // the client signs it alone
+        Assert.Contains(FormId.ElectricPledge, PacketCatalog.FormsFor(PacketCatalog.StaffSignatures, FuelIntake.Core.Lists.CrisisTypes.DisconnectNotice));
+        Assert.Contains(FormId.EligibilityReview201SF, PacketCatalog.FormsFor(PacketCatalog.StaffSignatures, null, stateReview: true));
+        Assert.All(staff, f => Assert.True(Signing.StaffSigns(f)));
+
+        var all = PacketCatalog.FormsFor(PacketCatalog.AllSignatures, null);
+        Assert.Contains(FormId.PartnersRelease, all);
+        Assert.Contains(FormId.Access, all);
+        Assert.All(all, f => Assert.True(Signing.ClientSigns(f) || Signing.StaffSigns(f)));
+        Assert.Equal(PacketCatalog.AllForms.Where(f => (Signing.ClientSigns(f) || Signing.StaffSigns(f))
+                && f is not (FormId.ElectricPledge or FormId.EligibilityReview201SF)), all);
+
+        foreach (var pack in new[] { PacketCatalog.StaffSignatures, PacketCatalog.AllSignatures })
+        {
+            Assert.Contains(pack, PacketCatalog.Packs);
+            Assert.False(GoEngageUploads.IsStaffOnly(PacketCatalog.ExpandFileName(pack.FileNamePattern, "Testy", "Sampleton", new DateOnly(2026, 12, 4)) + ".pdf"));
+        }
+    }
 }

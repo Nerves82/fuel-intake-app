@@ -920,8 +920,11 @@ Step 2 of "one click from a call to a fuel application" (Steve, Dec 4).
     printed (`FormSheets.Fingerprint`, a hash of the form's text), the card says so; "Use a fresh copy to re-sign" prints
     a new unsigned one instead (and the form is waiting again).
   - Older packets signed on the Print tab still count: their pages for that form are used.
-- Quick pick buttons (Intake, Application pack, Consent forms, Everything the client signs, 201SF, Expedited SF) just pick
+- Quick pick buttons (Intake, Application pack, Consent forms, Everything the client signs, Everything staff sign, All
+  signatures, 201SF, Expedited SF) just pick
   cards. The file name follows the picks (a pack's name when they're exactly a pack) until staff type one.
+- Packs **Forms staff sign** (`PacketCatalog.StaffSignatures`) and **Every form with a signature** (`AllSignatures`), Steve
+  Dec 4: the Fuel Order or Pledge for the crisis, and the 201SF when the client has it. Also on the Print tab's pack list.
 - **Print** opens a print-only PDF (not kept); **Save PDF** saves it among the client's files. Either way, fresh copies of
   forms the client signs are recorded as printed for signing (`IntakeRecord.FormPrintouts`, with the page codes' id).
 - **Add signed scan…**: a whole packet, one form, or a mixed stack. Pages are matched by page code (`FormSheets.Match`),
