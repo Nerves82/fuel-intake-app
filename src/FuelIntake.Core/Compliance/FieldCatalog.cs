@@ -26,7 +26,7 @@ public static partial class FieldCatalog
 
     private static readonly HashSet<string> Skip =
     [
-        "formatVersion", "isTestData", "createdBy", "createdAt", "activity", "notes", "signatures", "staff.staffSnapshot",
+        "formatVersion", "isTestData", "createdBy", "createdAt", "activity", "notes", "signatures", "formPrintouts", "signedForms", "staff.staffSnapshot",
         "application.complianceStandard", "household[*].moreIncomes",
     ];
 

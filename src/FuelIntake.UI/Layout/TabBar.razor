@@ -14,6 +14,7 @@
         Review
         @if (Session.Issues.Count > 0) { <span class="count">@Session.Issues.Count</span> }
     </button>
+    <button class="@(Session.Screen == Screen.Forms ? "active" : "")" @onclick="() => Session.Go(Screen.Forms)" title="The new forms screen: every form on its own, signed copies in place">Forms <span class="badge new-tab">new</span></button>
     <button class="@(Session.Screen == Screen.Print ? "active" : "")" @onclick="() => Session.Go(Screen.Print)">Print</button>
 </nav>
 
