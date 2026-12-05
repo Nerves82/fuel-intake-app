@@ -542,7 +542,11 @@ button.small { padding: 3px 10px; font-size: 13px; }
 .sheet-card { background: var(--card, #fff); border: 2px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer;
               display: flex; flex-direction: column; gap: 4px; }
 .sheet-card:hover { border-color: var(--quiet); }
-.sheet-card.picked { border-color: var(--accent, #1d5c2e); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1d5c2e) 25%, transparent); }
+.sheet-card.picked { border-color: var(--accent, #1d5c2e); outline: 4px solid var(--accent, #1d5c2e); outline-offset: 1px;
+                     background: color-mix(in srgb, var(--accent, #1d5c2e) 10%, var(--card, #fff));
+                     box-shadow: 0 4px 14px color-mix(in srgb, var(--accent, #1d5c2e) 35%, transparent); }
+.sheet-card.picked .sheet-name { color: var(--accent, #1d5c2e); }
+.sheet-card.picked .tick { font-weight: 800; }
 .sheet-thumb { width: 100%; aspect-ratio: 8.5 / 11; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 4px;
                position: relative; }
 .sheet-thumb img { width: 100%; height: 100%; object-fit: contain; display: block; }

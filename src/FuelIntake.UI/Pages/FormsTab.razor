@@ -185,11 +185,13 @@ else if (docs is not null)
     private string Id => Session.Folder!.Id;
 
     private static readonly PacketDefinition[] QuickPacks =
-        [PacketCatalog.IntakePackage, PacketCatalog.ApplicationPack, PacketCatalog.ConsentForms, PacketCatalog.FormsToSign, PacketCatalog.EligibilityReview, PacketCatalog.ExpeditedSeasonalFuel];
+        [PacketCatalog.IntakePackage, PacketCatalog.ApplicationPack, PacketCatalog.ConsentForms, PacketCatalog.FormsToSign,
+         PacketCatalog.StaffSignatures, PacketCatalog.AllSignatures, PacketCatalog.EligibilityReview, PacketCatalog.ExpeditedSeasonalFuel];
 
     private static string Short(PacketDefinition p) =>
         p == PacketCatalog.IntakePackage ? "Intake" : p == PacketCatalog.ApplicationPack ? "Application pack" : p == PacketCatalog.ConsentForms ? "Consent forms"
-        : p == PacketCatalog.FormsToSign ? "Everything the client signs" : p == PacketCatalog.EligibilityReview ? "201SF" : "Expedited SF + 201SF";
+        : p == PacketCatalog.FormsToSign ? "Everything the client signs" : p == PacketCatalog.StaffSignatures ? "Everything staff sign"
+        : p == PacketCatalog.AllSignatures ? "All signatures" : p == PacketCatalog.EligibilityReview ? "201SF" : "Expedited SF + 201SF";
 
     protected override async Task OnInitializedAsync()
     {
