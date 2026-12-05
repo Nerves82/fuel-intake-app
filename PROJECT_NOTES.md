@@ -866,6 +866,21 @@ Steve (Dec 4): keep DEV and PROD both, test the whole system on DEV with realist
 - The same PROD case always gives the same made-up client, so running it again only adds new cases.
 - Not copied yet: NEKCA CRM contacts that aren't Fuel Intake clients (landlords, vendors), and call log data.
 
+## Opening a NEKCA CRM client's application (2026-12-05)
+
+Step 2 of "one click from a call to a fuel application" (Steve, Dec 4).
+
+- NEKCA CRM opens `nekca-fuel-intake://client/{crm.Client id}`. Fuel Intake registers that link for the signed-in
+  Windows user (HKEY_CURRENT_USER, no admin) every time it starts. `FuelIntake.exe --client {id}` does the same.
+  When Fuel Intake is already open, the new copy hands the id over (a named pipe only that Windows user can reach) and closes.
+- Fuel Intake opens the client's live Crisis Fuel case. When there isn't one, it starts one for that same crm.Client
+  row (no second client row), named "Last, First" like any client ("_TEST " in DEV, " (2)" for a second person with
+  the same name), filled in from the client record (name, birth date, phone, email, address), and saves it at once.
+- Refused, with a message at the top of the app: not a client (landlord, vendor...), deleted, unknown, or the wrong kind
+  of data for the database (DEV test clients only, PROD real clients only).
+- Only when clients are kept in the database without folders (PROD is). Household and SSNs are filled in on the
+  application as usual; the CRM never has them.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

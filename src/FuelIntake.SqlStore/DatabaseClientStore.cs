@@ -20,7 +20,7 @@ public sealed class DatabaseClientStore(
     DatabaseKind kind,
     Func<CancellationToken, Task<string>>? folderNameSeparator = null,
     Action<string>? log = null,
-    Action<string, IntakeRecord>? backup = null) : IClientStore
+    Action<string, IntakeRecord>? backup = null) : IClientStore, IClientApplications
 {
     public const string IdPrefix = ClientStorage.DatabaseIdPrefix;
 
@@ -64,6 +64,38 @@ public sealed class DatabaseClientStore(
         await tx.CommitAsync(ct);
         Log($"create: client is in the {kind} database (case {found.CaseId})");
         return Info(found);
+    }
+
+    public async Task<ClientApplication> FindOrStartAsync(Guid clientId, CancellationToken ct = default)
+    {
+        var separator = folderNameSeparator is null ? ", " : await folderNameSeparator(ct);
+        await using var conn = await repo.OpenAsync(ct);
+        await using var tx = await repo.BeginAsync(conn, ct);
+        var shared = await repo.GetSharedClientAsync(conn, tx, clientId, ct)
+                     ?? throw new InvalidOperationException("That client isn't in this database (or was deleted), so there's no application to open.");
+        var (details, clientKind) = shared;
+        if (!string.Equals(clientKind, "Client", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"This contact is a {clientKind.ToLowerInvariant()}, not a client, so it can't have a fuel application.");
+        if (details.IsTestData != (kind == DatabaseKind.Dev))
+            throw new InvalidOperationException(kind == DatabaseKind.Dev
+                ? "This client isn't test data, so it can't be opened in the development database."
+                : "This client is test data, so it can't be opened in the production database.");
+
+        if (await repo.FindByClientAsync(conn, tx, clientId, ct, forUpdate: true) is { } existing)
+        {
+            await tx.CommitAsync(ct);
+            Log($"open for client: existing case {existing.CaseId}");
+            return new ClientApplication(Info(existing), existing.IsEmpty ? details : null);
+        }
+
+        // "Last, First" like any client; test clients' names start "_TEST "; a second person with the same name gets " (2)"
+        var baseName = ClientFolders.FolderName(details.FirstName, (details.IsTestData ? ClientFolders.TestPrefix : "") + (details.LastName ?? ""), separator);
+        var name = baseName;
+        for (var n = 2; await repo.FindByFolderAsync(conn, tx, name, ct, forUpdate: true) is not null; n++) name = $"{baseName} ({n})";
+        var created = await repo.CreateEmptyForClientAsync(conn, tx, clientId, name, details.IsTestData, ct);
+        await tx.CommitAsync(ct);
+        Log($"open for client: new case {created.CaseId}");
+        return new ClientApplication(Info(created), details);
     }
 
     private static string StripTest(string last) =>

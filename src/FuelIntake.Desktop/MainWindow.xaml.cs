@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         if (database.Import is not null) services.AddSingleton<IDatabaseImport>(database.Import);
         if (database.Storage is not null) services.AddSingleton(database.Storage);
         if (database.Copy is not null) services.AddSingleton<IDeidentifiedCopy>(database.Copy);
+        if (database.Store is IClientApplications applications) services.AddSingleton(applications);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRecentClients>(new LocalRecentClients(Path.Combine(StartupLog.AppDataFolder, "recent-clients.json")));
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets>(new LocalTestDataSets(dataFolder));
@@ -162,6 +163,30 @@ public partial class MainWindow : Window
         {
             StartupLog.Write("Couldn't set up showing scans", ex);
         }
+    }
+
+    /// <summary>
+    /// "Start fuel application" in NEKCA CRM: brings the window forward and opens (or starts) that client's application.
+    /// Any problem shows as the notice at the top of the app.
+    /// </summary>
+    public void OpenSharedClient(Guid clientId)
+    {
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        var session = provider.GetRequiredService<IntakeSession>();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await session.OpenForSharedClientAsync(clientId);
+                StartupLog.Write("Opened a NEKCA CRM client's application");
+            }
+            catch (Exception ex)
+            {
+                StartupLog.Write("Couldn't open the NEKCA CRM client", ex);
+                session.ShowNotice("Couldn't open the client from NEKCA CRM: " + ex.Message);
+            }
+        });
     }
 
     private readonly ServiceProvider provider;

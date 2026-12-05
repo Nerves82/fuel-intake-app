@@ -1,4 +1,5 @@
 using FuelIntake.Core.Model;
+using FuelIntake.Core.Storage;
 using Microsoft.Data.SqlClient;
 
 namespace FuelIntake.SqlStore;
@@ -74,6 +75,42 @@ public sealed class CaseRepository(string connectionString, ISsnProtector ssns, 
 
         await AuditAsync(conn, null, "View", found.ClientId, found.CaseId, ct);
         return IntakeRows.Join(found.Answers, members, ssns);
+    }
+
+    /// <summary>The client's live Crisis Fuel case (the most recently changed, if there were ever two).</summary>
+    public async Task<CaseRef?> FindByClientAsync(SqlConnection conn, SqlTransaction? tx, Guid clientId, CancellationToken ct, bool forUpdate = false)
+    {
+        await using var cmd = Command(conn, tx,
+            $"SELECT TOP (1) {CaseColumns} FROM crm.ProgramCase {(forUpdate ? "WITH (UPDLOCK, HOLDLOCK)" : "")} " +
+            "WHERE Program = @program AND ClientId = @client AND DeletedAt IS NULL AND FolderName IS NOT NULL ORDER BY UpdatedAt DESC",
+            ("@client", clientId));
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        return await r.ReadAsync(ct) ? Read(r) : null;
+    }
+
+    /// <summary>A live client row (shared with NEKCA CRM) and its kind ("Client", "Landlord", ...), or null.</summary>
+    public async Task<(SharedClientDetails Details, string Kind)?> GetSharedClientAsync(SqlConnection conn, SqlTransaction? tx, Guid clientId, CancellationToken ct)
+    {
+        await using var cmd = Command(conn, tx, """
+            SELECT FirstName, LastName, DateOfBirth, Phone, Email, Address, City, State, Zip, IsTestData, Kind
+            FROM crm.Client WHERE ClientId = @client AND DeletedAt IS NULL
+            """, ("@client", clientId));
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
+        return (new SharedClientDetails(Str(r, 0), Str(r, 1), r.IsDBNull(2) ? null : DateOnly.FromDateTime(r.GetDateTime(2)), Str(r, 3), Str(r, 4),
+            Str(r, 5), Str(r, 6), Str(r, 7), Str(r, 8), r.GetBoolean(9)), r.GetString(10));
+    }
+
+    /// <summary>A new, empty Crisis Fuel case for a client already in crm.Client (one NEKCA CRM saved).</summary>
+    public async Task<CaseRef> CreateEmptyForClientAsync(SqlConnection conn, SqlTransaction tx, Guid clientId, string folder, bool isTest, CancellationToken ct)
+    {
+        var caseKey = Guid.NewGuid();
+        await ExecAsync(conn, tx, """
+            INSERT crm.ProgramCase (CaseId, ClientId, Program, FolderName, FormVersion, Answers, IsTestData, UpdatedBy)
+            VALUES (@case, @client, @program, @folder, 0, '{}', @test, @who)
+            """, ct, ("@case", caseKey), ("@client", clientId), ("@folder", folder), ("@test", isTest));
+        await AuditAsync(conn, tx, "Create", clientId, caseKey, ct);
+        return (await FindByIdAsync(conn, tx, caseKey, ct))!.Value;
     }
 
     /// <summary>A case with names only, before the first save (database-only clients, which have no folder to show them).</summary>

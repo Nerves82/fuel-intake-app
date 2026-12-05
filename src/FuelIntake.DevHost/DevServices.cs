@@ -26,6 +26,7 @@ public static class DevServices
                 var repo = new FuelIntake.SqlStore.CaseRepository(sql.ConnectionString, sql.SsnProtector(), () => new FakeUser().DisplayName);
                 var store = new FuelIntake.SqlStore.DatabaseClientStore(folders, repo, blobs, sql.Kind, log: Log);
                 services.AddSingleton<IClientStore>(store);
+                services.AddSingleton<IClientApplications>(store);
                 services.AddSingleton(new ClientStorage("the DEV database (preview)", "Real clients"));
                 services.AddSingleton<IDatabaseImport>(new FuelIntake.SqlStore.DatabaseImport(folders, store,
                     (_, _, _) => Task.FromResult(Array.Empty<byte>()), new FakeLists(), dbLists, "DEV database and file storage (preview)", Log));
