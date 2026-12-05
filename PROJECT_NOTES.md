@@ -837,6 +837,17 @@ Small deliberate changes from the workbook:
     Income/Expense, Fuel Order, Electric Pledge, Expedited Seasonal Fuel cover ("Signed by CF Worker"), and the 201SF
     (Steve, Dec 4: staff sign the 201SF).
 
+## crm.Client is shared with NEKCA CRM contacts (2026-12-05)
+
+- Steve (Dec 4): one contacts table with a kind. NEKCA CRM saves callers, landlords, vendors and partner agencies as
+  `crm.Client` rows; Fuel Intake clients are the same rows with Kind `Client`.
+- Script `004_contacts.sql` adds `Kind` (Client / Landlord / Vendor / Partner / Other, default Client),
+  `Organization`, an index on `Phone`, and `crm.ClientStaffGroup` (which staff groups a contact belongs to).
+- crm.* schema changes stay in this repo (Steve: yes); NEKCA CRM only reads and writes the rows. The CRM never stores
+  or shows SSNs: front desk sees name, phone and address only.
+- Next: Fuel Intake opens or starts a Crisis Fuel application for a given client id, prefilled from `crm.Client`, so the
+  CRM can do "Start fuel application" in one click.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

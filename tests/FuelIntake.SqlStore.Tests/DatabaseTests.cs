@@ -79,6 +79,19 @@ public class DatabaseTests(TestDatabase db) : IClassFixture<TestDatabase>
     }
 
     [SkippableFact]
+    public async Task Fuel_Intake_clients_are_NEKCA_CRM_contacts_of_kind_Client()
+    {
+        var (store, _) = NewStore();
+        var id = await NewTestClientAsync(store, "Kindy", "Sampleton");
+        await store.SaveAsync(id, Fake.Family());
+        // every client row Fuel Intake writes is a contact of kind Client, with no organization
+        Assert.True(await db.ScalarAsync<int>("SELECT COUNT(*) FROM crm.Client") > 0);
+        Assert.Equal(0, await db.ScalarAsync<int>("SELECT COUNT(*) FROM crm.Client WHERE Kind <> 'Client' OR Organization IS NOT NULL"));
+        Assert.Equal(0, await db.ScalarAsync<int>("SELECT COUNT(*) FROM crm.ClientStaffGroup"));
+        Assert.NotEmpty(id);
+    }
+
+    [SkippableFact]
     public async Task A_test_client_saves_to_the_database_not_intake_json()
     {
         var (store, folders) = NewStore();
