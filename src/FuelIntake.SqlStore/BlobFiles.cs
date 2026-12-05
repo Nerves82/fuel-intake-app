@@ -50,3 +50,30 @@ public sealed class MemoryBlobFiles : IBlobFiles
     public Task<byte[]> DownloadAsync(string blobName, CancellationToken ct = default) =>
         blobs.TryGetValue(blobName, out var b) ? Task.FromResult(b.ToArray()) : throw new FileNotFoundException("No such file in storage.");
 }
+
+/// <summary>
+/// DEV only: test clients' files in a folder on this computer (DEV has no Azure storage). Blob names are
+/// "{CaseId}/{DocumentId}", so no client names end up in the folder either.
+/// </summary>
+public sealed class FolderBlobFiles(string root) : IBlobFiles
+{
+    public string Root { get; } = Path.GetFullPath(root);
+
+    private string PathOf(string blobName)
+    {
+        var parts = blobName.Split('/');
+        if (parts.Length == 0 || parts.Any(p => p.Length == 0 || p == "." || p == ".." || p.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            throw new ArgumentException("Not a file name this store keeps: " + blobName, nameof(blobName));
+        return Path.Combine([Root, .. parts]);
+    }
+
+    public async Task UploadAsync(string blobName, byte[] content, string contentType, CancellationToken ct = default)
+    {
+        var path = PathOf(blobName);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, content, ct);
+    }
+
+    public Task<byte[]> DownloadAsync(string blobName, CancellationToken ct = default) =>
+        File.ReadAllBytesAsync(PathOf(blobName), ct);
+}

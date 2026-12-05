@@ -55,3 +55,18 @@ public sealed class AesGcmSsnProtector : ISsnProtector
         return Encoding.UTF8.GetString(plain);
     }
 }
+
+/// <summary>
+/// DEV only (made-up SSNs): a test SSN saved with another computer's or an older test key reads as blank instead of
+/// stopping the client from opening.
+/// </summary>
+public sealed class DevSsnProtector(ISsnProtector inner) : ISsnProtector
+{
+    public byte[] Protect(string ssn) => inner.Protect(ssn);
+
+    public string Unprotect(byte[] cipher)
+    {
+        try { return inner.Unprotect(cipher); }
+        catch (CryptographicException) { return ""; }
+    }
+}

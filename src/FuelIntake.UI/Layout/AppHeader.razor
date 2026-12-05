@@ -4,12 +4,21 @@
 @inject HostInfo Host
 @inject FuelIntake.Core.Storage.IFileOutput Output
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject IServiceProvider Services
 
-<header class="app-header">
+<header class="app-header @(Database?.Current == FuelIntake.Core.Storage.DatabaseChoice.Dev ? "on-dev" : "")">
     <div class="brand">
         <img src="_content/FuelIntake.UI/nekca-logo.png" alt="NEKCA" />
         <span>Fuel Assistance Intake</span>
         <span class="version" title="@($"Version {Host.AppVersion}")">v@(ShortVersion)</span>
+        @if (Database is { } db)
+        {
+            var dev = db.Current == FuelIntake.Core.Storage.DatabaseChoice.Dev;
+            <button class="db-badge @(dev ? "dev" : "prod")" disabled="@(Session.Record is not null)" @onclick="OpenDatabaseSettings"
+                    title="@(dev ? "DEV database: made-up test clients only. Click to switch (Settings → Database)." : "PROD database: real clients. Click to switch (Settings → Database).")">
+                @(dev ? "DEV · test data" : "PROD")
+            </button>
+        }
     </div>
     @if (Session.Record is { } r)
     {
@@ -84,6 +93,15 @@
         var v = e.Value?.ToString();
         r.Application.Status = string.IsNullOrWhiteSpace(v) ? null : v;
         Session.Changed();
+    }
+
+    private FuelIntake.Core.Storage.IDatabaseSwitch? Database =>
+        Services.GetService(typeof(FuelIntake.Core.Storage.IDatabaseSwitch)) as FuelIntake.Core.Storage.IDatabaseSwitch;
+
+    private void OpenDatabaseSettings()
+    {
+        Session.SettingsTab = 6;
+        Session.Go(Screen.Settings);
     }
 
     /// <summary>"0.1.29" from "0.1.29 (a1b2c3d)".</summary>

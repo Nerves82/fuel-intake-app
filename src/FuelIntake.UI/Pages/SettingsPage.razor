@@ -16,7 +16,7 @@
         <button class="@(tab == 7 ? "active" : "")" @onclick="() => tab = 7">Statuses (@statusRows.Count)</button>
         <button class="@(tab == 5 ? "active" : "")" @onclick="() => tab = 5">Compliance 🔒</button>
         <button class="@(tab == 3 ? "active" : "")" @onclick="() => tab = 3">Data folder</button>
-        @if (DatabaseImport is not null)
+        @if (DatabaseImport is not null || DatabaseSwitch is not null)
         {
             <button class="@(tab == 6 ? "active" : "")" @onclick="() => tab = 6">Database</button>
         }
@@ -414,9 +414,16 @@
     {
         <DataFolderCard Changed="ReloadFromFolder" />
     }
-    else if (tab == 6 && DatabaseImport is not null)
+    else if (tab == 6 && (DatabaseImport is not null || DatabaseSwitch is not null))
     {
-        <DatabaseImportCard Import="DatabaseImport" />
+        @if (DatabaseSwitch is not null)
+        {
+            <DatabaseSwitchCard Switch="DatabaseSwitch" />
+        }
+        @if (DatabaseImport is not null)
+        {
+            <DatabaseImportCard Import="DatabaseImport" />
+        }
         @if (DeidentifiedCopy is not null)
         {
             <DeidentifiedCopyCard Copy="DeidentifiedCopy" />
@@ -430,6 +437,9 @@
     private FuelIntake.Core.Storage.IDatabaseImport? DatabaseImport =>
         Services.GetService(typeof(FuelIntake.Core.Storage.IDatabaseImport)) as FuelIntake.Core.Storage.IDatabaseImport;
     /// <summary>Only on the computer that makes the de-identified PROD → DEV copies (dev-copy.json).</summary>
+    private FuelIntake.Core.Storage.IDatabaseSwitch? DatabaseSwitch =>
+        Services.GetService(typeof(FuelIntake.Core.Storage.IDatabaseSwitch)) as FuelIntake.Core.Storage.IDatabaseSwitch;
+
     private FuelIntake.Core.Storage.IDeidentifiedCopy? DeidentifiedCopy =>
         Services.GetService(typeof(FuelIntake.Core.Storage.IDeidentifiedCopy)) as FuelIntake.Core.Storage.IDeidentifiedCopy;
     private string? message;

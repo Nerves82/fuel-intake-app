@@ -852,9 +852,9 @@ Small deliberate changes from the workbook:
 
 Steve (Dec 4): keep DEV and PROD both, test the whole system on DEV with realistic cases, never with real data.
 
-- **Settings > Database > "Copy PROD cases to DEV, with made-up details"**. Shown only while the app is on PROD *and*
-  `%LOCALAPPDATA%\FuelIntake\dev-copy.json` exists on that computer (the DEV database's settings, same shape as a DEV
-  `sql-experiment.json`: `connectionString`, `"database": "DEV"`, `ssnKey`). Only Steve's computer has it. Dry run first.
+- **Settings > Database > "Copy PROD cases to DEV, with made-up details"**. Shown while the app is on PROD. It writes
+  to the built-in DEV database (the one the switch below uses), or to `%LOCALAPPDATA%\FuelIntake\dev-copy.json` if
+  that file exists (optional override). It brings DEV's tables up to date before copying. Dry run first.
 - Each PROD application becomes a `_TEST ...` client in DEV. `Deidentify` (FuelIntake.Core) works from an **allow
   list**: choices, amounts, towns/zips and program dates are kept; names, SSNs (000-), phones (802-555-01xx), emails,
   street addresses, birth dates (moved up to 6 months), case numbers, account numbers and employers are made up;
@@ -943,3 +943,23 @@ Step 2 of "one click from a call to a fuel application" (Steve, Dec 4).
   doesn't delete it: it stays in the vendor list marked **Inactive**, isn't offered in the pickers for new picks, and
   is still found (contact details fill in, forms print, the email works) for the applications that use it. Once no
   application uses it, it can be removed for good.
+
+## One-click DEV / PROD switch (2026-12-05)
+
+Steve: "I dont like the idea of having to run scripts to be able to point to dev ... This flip should be stupid easy."
+
+- **Settings > Database > Which database: PROD / DEV.** Pick one, confirm, and the app saves the choice for this
+  computer and restarts itself on the other database. It writes `{ "use": "DEV" }` or `{ "use": "PROD" }` to
+  `%LOCALAPPDATA%\FuelIntake\sql-experiment.json`; a hand-written file there is kept once as
+  `sql-experiment.before-switch.json`. Nobody edits JSON or runs scripts.
+- The header always shows which: an orange **DEV · test data** badge with a striped header and orange line on DEV, a
+  quiet **PROD** badge on PROD. Clicking it opens Settings > Database (when no client is open).
+- Built-in DEV (`SqlExperimentSettings.Development`): nekca_client on nekca-client-server, Microsoft sign-in (no
+  password), lists from the database, no client folders. DEV applies the app's schema updates at every start (a failure
+  there is logged and the app still opens). The test SSN key is made on first use in `%LOCALAPPDATA%\FuelIntake\dev-ssn-key.txt`;
+  a test SSN saved with another key reads as blank. DEV has no Azure storage: test clients' files are kept in
+  `%LOCALAPPDATA%\FuelIntake\dev-files` (names are ids, never client names).
+- PROD is unchanged: built in, Entra only, Key Vault key, PROD storage. The switch is also offered when the database
+  couldn't start, so a computer can always switch back.
+- Preview: `FUELINTAKE_FAKE_DB=DEV` (or `PROD`) shows the badge and switch (switching just flips it).
+
