@@ -1,0 +1,53 @@
+@using FuelIntake.Core.Storage
+@* Settings → Database: which database this computer uses, DEV or PROD, in one click. *@
+
+<section class="card database-switch">
+    <h2>Which database</h2>
+    <div class="db-choices" role="radiogroup" aria-label="Which database">
+        <button class="db-choice prod @(Switch.Current == DatabaseChoice.Prod ? "on" : "")" role="radio"
+                aria-checked="@(Switch.Current == DatabaseChoice.Prod ? "true" : "false")" disabled="@busy" @onclick="() => Ask(DatabaseChoice.Prod)">
+            <strong>PROD</strong>
+            <span>Real clients</span>
+        </button>
+        <button class="db-choice dev @(Switch.Current == DatabaseChoice.Dev ? "on" : "")" role="radio"
+                aria-checked="@(Switch.Current == DatabaseChoice.Dev ? "true" : "false")" disabled="@busy" @onclick="() => Ask(DatabaseChoice.Dev)">
+            <strong>DEV</strong>
+            <span>Made-up test clients</span>
+        </button>
+    </div>
+    <p class="note">This computer is on <strong>@(Switch.Current == DatabaseChoice.Dev ? "DEV" : "PROD")</strong>. The choice is for this computer only.
+        DEV gets the app's latest tables by itself each time it starts.</p>
+    @if (asking is { } to)
+    {
+        <div class="db-confirm @(to == DatabaseChoice.Dev ? "dev" : "prod")" role="alertdialog" aria-label="Confirm the switch">
+            <p><strong>Switch to @(to == DatabaseChoice.Dev ? "DEV" : "PROD")?</strong> @IDatabaseSwitch.Explain(to)</p>
+            <div class="actions">
+                <button disabled="@busy" @onclick="Switch_">@(busy ? "Restarting…" : $"Switch to {(to == DatabaseChoice.Dev ? "DEV" : "PROD")} and restart")</button>
+                <button class="secondary" disabled="@busy" @onclick="() => asking = null">Cancel</button>
+            </div>
+        </div>
+    }
+    @if (error is not null) { <p class="problem">@error</p> }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IDatabaseSwitch Switch { get; set; } = default!;
+
+    private DatabaseChoice? asking;
+    private bool busy;
+    private string? error;
+
+    private void Ask(DatabaseChoice to)
+    {
+        error = null;
+        asking = to == Switch.Current ? null : to;
+    }
+
+    private async Task Switch_()
+    {
+        if (asking is not { } to) return;
+        busy = true;
+        try { await Switch.SwitchAsync(to); }
+        catch (Exception ex) { error = "Couldn't switch: " + ex.Message; busy = false; }
+    }
+}

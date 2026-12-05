@@ -32,7 +32,14 @@ namespace FuelIntake.SqlStore;
 /// <param name="Use">
 /// <c>"PROD"</c>: use NEKCA's production database, vault and file storage, whose names are built into the app
 /// (<see cref="Production"/>). The file then needs nothing else; <c>applySchema</c> may be added (an admin's first start).
+/// <c>"DEV"</c>: NEKCA's development database, built in too (<see cref="Development"/>). This is what the in-app switch
+/// (Settings → Database) writes, so nobody edits this file by hand.
 /// </param>
+/// <param name="SsnKeyFile">
+/// DEV only: a file on this computer holding <paramref name="SsnKey"/>, made with a new random key the first time.
+/// Only made-up SSNs are ever encrypted with it.
+/// </param>
+/// <param name="FilesFolder">DEV only: test clients' files are kept in this folder on this computer (no Azure storage for DEV).</param>
 public sealed record SqlExperimentSettings(
     string ConnectionString,
     string Database = "DEV",
@@ -43,7 +50,9 @@ public sealed record SqlExperimentSettings(
     string? FilesContainerUrl = null,
     string? FilesConnectionString = null,
     string? FilesContainer = null,
-    string? Use = null)
+    string? Use = null,
+    string? SsnKeyFile = null,
+    string? FilesFolder = null)
 {
     /// <summary>
     /// NEKCA's production resources (names only: nothing secret). Staff sign in with their NEKCA Microsoft accounts; access
@@ -57,13 +66,63 @@ public sealed record SqlExperimentSettings(
         UseDatabaseLists: true,
         FilesContainerUrl: "https://nekcaprodfiles.blob.core.windows.net/client-files");
 
+    /// <summary>NEKCA's development database (test data only). Names only: nothing secret.</summary>
+    public const string DevelopmentConnectionString =
+        "Server=tcp:nekca-client-server.database.windows.net,1433;Database=nekca_client;" +
+        "Authentication=Active Directory Interactive;Encrypt=True;Connection Timeout=60";
+
+    /// <summary>
+    /// NEKCA's development database, as the in-app switch uses it: Microsoft sign-in, a test SSN key made on this computer,
+    /// test clients' files in a folder on this computer, lists from the database, and DEV's tables kept up to date at
+    /// every start (<paramref name="localFolder"/> is %LOCALAPPDATA%\FuelIntake).
+    /// </summary>
+    public static SqlExperimentSettings Development(string localFolder) => new(
+        ConnectionString: DevelopmentConnectionString,
+        Database: "DEV",
+        UseDatabaseLists: true,
+        ApplySchema: true,
+        Use: "DEV",
+        SsnKeyFile: Path.Combine(localFolder, "dev-ssn-key.txt"),
+        FilesFolder: Path.Combine(localFolder, "dev-files"));
+
+    /// <summary>What the in-app switch writes to this computer's settings file.</summary>
+    public static string SwitchFile(DatabaseKind kind) =>
+        kind == DatabaseKind.Prod ? "{ \"use\": \"PROD\" }" : "{ \"use\": \"DEV\" }";
+
+    /// <summary>True when the file only says which built-in database to use (so the switch can replace it without losing anything).</summary>
+    public static bool IsSwitchFile(string json)
+    {
+        try { return Parse(json, Path.GetTempPath()).Use is not null; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    /// <summary>
+    /// Writes the switch's choice to this computer's settings file. A hand-written file is kept the first time, next to
+    /// it as sql-experiment.before-switch.json, so nothing anyone set up by hand is lost.
+    /// </summary>
+    public static void WriteSwitch(string path, DatabaseKind kind)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(folder);
+        if (File.Exists(path))
+        {
+            var backup = Path.Combine(folder, "sql-experiment.before-switch.json");
+            if (!IsSwitchFile(File.ReadAllText(path)) && !File.Exists(backup)) File.Copy(path, backup);
+        }
+        File.WriteAllText(path, SwitchFile(kind));
+    }
+
+    /// <summary>Built in: <c>"use": "DEV"</c> (via the switch) or <c>"use": "PROD"</c>.</summary>
+    public bool IsBuiltIn => Use is not null;
+
     public const string FileName = "sql-experiment.json";
     public const string TeamFileName = "database.json";
 
     private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>Clients live only in the database and blob storage (no client folders).</summary>
-    public bool ClientsWithoutFolders => !string.IsNullOrWhiteSpace(FilesContainerUrl) || !string.IsNullOrWhiteSpace(FilesConnectionString);
+    public bool ClientsWithoutFolders => !string.IsNullOrWhiteSpace(FilesContainerUrl) || !string.IsNullOrWhiteSpace(FilesConnectionString)
+        || !string.IsNullOrWhiteSpace(FilesFolder);
 
     /// <summary>Staff, vendors, settings and compliance come from the database (always, once clients have no folders).</summary>
     public bool ListsFromDatabase => UseDatabaseLists || ClientsWithoutFolders;
@@ -71,23 +130,30 @@ public sealed record SqlExperimentSettings(
     public DatabaseKind Kind => string.Equals(Database, "PROD", StringComparison.OrdinalIgnoreCase) ? DatabaseKind.Prod : DatabaseKind.Dev;
 
     /// <summary>The settings, or null when the file isn't there. Throws with a plain message when it's unusable.</summary>
-    public static SqlExperimentSettings? TryLoad(string path) =>
-        File.Exists(path) ? Parse(File.ReadAllText(path)) : null;
+    /// <param name="localFolder">Where DEV keeps its test SSN key and files on this computer (needed for <c>"use": "DEV"</c>).</param>
+    public static SqlExperimentSettings? TryLoad(string path, string? localFolder = null) =>
+        File.Exists(path) ? Parse(File.ReadAllText(path), localFolder) : null;
 
-    public static SqlExperimentSettings Parse(string json)
+    public static SqlExperimentSettings Parse(string json, string? localFolder = null)
     {
         SqlExperimentSettings? s;
         try { s = JsonSerializer.Deserialize<SqlExperimentSettings>(json, Options); }
         catch (JsonException ex) { throw new InvalidOperationException("The database settings file isn't valid JSON.", ex); }
         if (s is { Use: { } use })
         {
-            if (!string.Equals(use, "PROD", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("The database settings file: \"use\" can only be \"PROD\".");
+            var dev = string.Equals(use, "DEV", StringComparison.OrdinalIgnoreCase);
+            if (!dev && !string.Equals(use, "PROD", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The database settings file: \"use\" can only be \"PROD\" or \"DEV\".");
             if (!string.IsNullOrWhiteSpace(s.ConnectionString) || s.SsnKey is not null || s.SsnKeyVaultSecret is not null
-                || s.FilesContainerUrl is not null || s.FilesConnectionString is not null)
-                throw new InvalidOperationException("The database settings file: with \"use\": \"PROD\", leave everything else out (the names are built in).");
-            return Production with { ApplySchema = s.ApplySchema };
+                || s.FilesContainerUrl is not null || s.FilesConnectionString is not null || s.SsnKeyFile is not null || s.FilesFolder is not null)
+                throw new InvalidOperationException($"The database settings file: with \"use\": \"{use.ToUpperInvariant()}\", leave everything else out (the names are built in).");
+            if (!dev) return Production with { ApplySchema = s.ApplySchema, Use = "PROD" };
+            if (string.IsNullOrWhiteSpace(localFolder))
+                throw new InvalidOperationException("\"use\": \"DEV\" needs this computer's app data folder.");
+            return Development(localFolder);
         }
+        if (s is not null && (s.SsnKeyFile is not null || s.FilesFolder is not null))
+            throw new InvalidOperationException("ssnKeyFile and filesFolder are only for the built-in DEV database (\"use\": \"DEV\").");
         if (s is null || string.IsNullOrWhiteSpace(s.ConnectionString))
             throw new InvalidOperationException("The database settings file needs a connectionString.");
         if (!string.Equals(s.Database, "DEV", StringComparison.OrdinalIgnoreCase) && !string.Equals(s.Database, "PROD", StringComparison.OrdinalIgnoreCase))
@@ -136,6 +202,7 @@ public sealed record SqlExperimentSettings(
             var secret = await client.GetSecretAsync(parts[1], parts.Length > 2 ? parts[2] : null, ct);
             text = secret.Value.Value;
         }
+        else if (SsnKeyFile is { } file) return new DevSsnProtector(new AesGcmSsnProtector(LoadOrMakeKey(file)));
         else text = SsnKey ?? "";
 
         byte[] key;
@@ -144,9 +211,33 @@ public sealed record SqlExperimentSettings(
         return new AesGcmSsnProtector(key);
     }
 
+    /// <summary>DEV's test SSN key from <paramref name="file"/>, made (32 random bytes) the first time.</summary>
+    public static byte[] LoadOrMakeKey(string file)
+    {
+        if (File.Exists(file))
+        {
+            try
+            {
+                var key = Convert.FromBase64String(File.ReadAllText(file).Trim());
+                if (key.Length == 32) return key;
+            }
+            catch (FormatException) { }
+            throw new InvalidOperationException($"The DEV test SSN key in {file} isn't base64 of 32 bytes. Delete the file and a new key is made.");
+        }
+        var made = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, Convert.ToBase64String(made));
+        return made;
+    }
+
     /// <summary>Where clients' files are kept, or null when clients still have folders.</summary>
     public async Task<IBlobFiles?> FilesAsync(CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(FilesFolder))
+        {
+            if (Kind != DatabaseKind.Dev) throw new InvalidOperationException("Only DEV keeps files in a folder on this computer.");
+            return new FolderBlobFiles(FilesFolder);
+        }
         if (!string.IsNullOrWhiteSpace(FilesConnectionString))
         {
             var dev = AzureBlobFiles.FromConnectionString(FilesConnectionString, FilesContainer!);

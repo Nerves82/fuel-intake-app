@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         if (database.Import is not null) services.AddSingleton<IDatabaseImport>(database.Import);
         if (database.Storage is not null) services.AddSingleton(database.Storage);
         if (database.Copy is not null) services.AddSingleton<IDeidentifiedCopy>(database.Copy);
+        if (database.Switch is not null) services.AddSingleton<IDatabaseSwitch>(database.Switch);
         if (database.Store is IClientApplications applications) services.AddSingleton(applications);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRecentClients>(new LocalRecentClients(Path.Combine(StartupLog.AppDataFolder, "recent-clients.json")));

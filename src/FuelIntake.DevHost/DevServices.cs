@@ -42,6 +42,10 @@ public static class DevServices
         else
             services.AddSingleton<IClientStore, MemoryClientStore>();
         services.AddSingleton<IListSource, FakeLists>();
+        // the DEV / PROD switch, pretend (FUELINTAKE_FAKE_DB=DEV or PROD): switching just flips it, no restart
+        if (Environment.GetEnvironmentVariable("FUELINTAKE_FAKE_DB") is { Length: > 0 } fakeDb)
+            services.AddSingleton<IDatabaseSwitch>(new PreviewDatabaseSwitch(
+                fakeDb.Equals("PROD", StringComparison.OrdinalIgnoreCase) ? DatabaseChoice.Prod : DatabaseChoice.Dev));
         services.AddSingleton<ICurrentUser>(new FakeUser());
         // a pretend Fuel Team Vendor List (Settings → Vendors → Microsoft List)
         services.AddSingleton<FuelIntake.Core.MicrosoftLists.IMicrosoftListConnector>(new FuelIntake.Core.TestData.FakeListConnector(
@@ -307,4 +311,11 @@ public static class DevServices
             return Task.CompletedTask;
         }
     }
+}
+
+/// <summary>The preview's DEV / PROD switch: flips in memory (the real app restarts).</summary>
+internal sealed class PreviewDatabaseSwitch(DatabaseChoice current) : IDatabaseSwitch
+{
+    public DatabaseChoice Current { get; private set; } = current;
+    public async Task SwitchAsync(DatabaseChoice to) { await Task.Delay(400); Current = to; }
 }

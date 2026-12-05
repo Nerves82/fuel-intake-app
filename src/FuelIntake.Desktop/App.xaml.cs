@@ -23,6 +23,8 @@ public partial class App : Application
         };
 
         StartupLog.Write($"Starting from {AppContext.BaseDirectory}");
+        // restarted by the DEV / PROD switch: let the old window finish closing first
+        DatabaseSwitch.WaitForPrevious(e.Args);
 
         // a nekca-fuel-intake:// link from NEKCA CRM: hand it to the Fuel Intake already open, if there is one
         var clientId = FuelIntake.Core.Storage.OpenClientLink.Parse(e.Args);

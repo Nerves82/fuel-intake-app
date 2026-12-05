@@ -12,6 +12,7 @@ namespace FuelIntake.SqlStore;
 public sealed class DeidentifiedCopy : IDeidentifiedCopy
 {
     private readonly CaseRepository prod, dev;
+    private readonly string devConnection;
 
     /// <param name="prodConnection">PROD: read only (reading a case is audited there as a View, as usual).</param>
     /// <param name="devConnection">DEV: where the made-up clients are written.</param>
@@ -24,6 +25,7 @@ public sealed class DeidentifiedCopy : IDeidentifiedCopy
             throw new InvalidOperationException("The copy needs two different databases (PROD to read, DEV to write).");
         prod = new CaseRepository(prodConnection, new NeverDecrypt(), who);
         dev = new CaseRepository(devConnection, devSsns, who);
+        this.devConnection = devConnection;
         Description = $"PROD database {p.InitialCatalog} on {p.DataSource} → DEV database {d.InitialCatalog} on {d.DataSource}";
     }
 
@@ -35,6 +37,13 @@ public sealed class DeidentifiedCopy : IDeidentifiedCopy
     public async Task<DeidentifiedCopyReport> RunAsync(bool dryRun, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         int copied = 0, already = 0, empty = 0, refused = 0;
+        // DEV gets the app's latest tables first (only ever DEV: the constructor refuses a PROD target)
+        progress?.Report("Updating DEV's tables");
+        try { await SqlSchema.ApplyAsync(devConnection, ct); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new InvalidOperationException("Couldn't update the DEV database's tables, so nothing was copied: " + ex.Message, ex);
+        }
         await using var from = await prod.OpenAsync(ct);
         await using var to = await dev.OpenAsync(ct);
         var cases = (await prod.ListAsync(from, ct)).OrderBy(c => c.CaseId).ToList();
