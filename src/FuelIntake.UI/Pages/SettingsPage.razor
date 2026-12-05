@@ -265,12 +265,8 @@
                     <label class="check-line small"><input type="checkbox" @bind="row.Other" /> Also documents that match no pack's words (extra docs)</label>
                     <div class="pack-forms">
                         <span class="note">Forms the app makes fresh for it:</span>
-                        @foreach (var f in FuelIntake.Core.Uploads.UploadPacks.AllowedForms)
-                        {
-                            var form = f.ToString();
-                            <label class="check-line small"><input type="checkbox" checked="@row.Forms.Contains(form)"
-                                @onchange="e => { if (e.Value is true) row.Forms.Add(form); else row.Forms.Remove(form); }" /> @FuelIntake.Core.Packets.PacketCatalog.Title(f)</label>
-                        }
+                        <PillPicker Selected="row.FormList" SelectedChanged="v => row.SetForms(v)" Options="PackFormOptions" KeepListOrder="true"
+                                    AddLabel="Add form" Placeholder="Type a form name…" EmptyText="None" />
                         <label class="check-line small"><input type="checkbox" @bind="row.FuelOrPledge" /> Fuel Order or Electric Pledge (whichever applies)</label>
                     </div>
                     <div class="actions">
@@ -646,6 +642,15 @@
         public bool FuelOrPledge { get; set; }
         public HashSet<string> Forms { get; } = [];
 
+        /// <summary>The picked forms in the catalog's order (for the pill picker).</summary>
+        public IReadOnlyList<string> FormList => FuelIntake.Core.Uploads.UploadPacks.AllowedForms.Select(f => f.ToString()).Where(Forms.Contains).ToList();
+
+        public void SetForms(IEnumerable<string> forms)
+        {
+            Forms.Clear();
+            Forms.UnionWith(forms);
+        }
+
         public static PackRow From(FuelIntake.Core.Uploads.UploadPack p)
         {
             var r = new PackRow { Name = p.Name, Contains = p.Contains, Pattern = p.FileNamePattern, Keywords = string.Join(", ", p.DocumentKeywords),
@@ -665,6 +670,9 @@
             AddsFuelOrderOrPledge = FuelOrPledge,
         };
     }
+
+    private static readonly IReadOnlyList<FuelIntake.Core.Lists.PillOption> PackFormOptions = FuelIntake.Core.Uploads.UploadPacks.AllowedForms
+        .Select(f => new FuelIntake.Core.Lists.PillOption(f.ToString(), FuelIntake.Core.Packets.PacketCatalog.Title(f))).ToList();
 
     private void MovePack(int i, int by)
     {

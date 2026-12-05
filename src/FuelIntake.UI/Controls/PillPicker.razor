@@ -1,0 +1,93 @@
+@using FuelIntake.Core.Lists
+@* The standard control for choosing several things (Steve, Dec 2026, same as NEKCA CRM): picks show as pills with an ×;
+   "+ Add" opens a searchable list, and clicking an item adds it. Enter picks the first match; Escape closes the list. *@
+
+<div class="pill-picker @(open ? "open" : "")">
+    @foreach (var key in Selected)
+    {
+        var name = NameOf(key);
+        var locked = Options.FirstOrDefault(o => o.Key == key)?.Locked == true;
+        <span class="pill @(locked ? "locked" : "")">
+            <span class="pill-name">@name</span>
+            @if (!locked && !Disabled)
+            {
+                <button type="button" class="pill-x" aria-label="@($"Remove {name}")" title="@($"Remove {name}")" @onclick="() => Remove(key)">×</button>
+            }
+        </span>
+    }
+    @if (Selected.Count == 0 && !open && EmptyText is { Length: > 0 }) { <span class="note none">@EmptyText</span> }
+    @if (!Disabled && PillChoices.Offer(Options, Selected, null).Count > 0)
+    {
+        <button type="button" class="pill-add" aria-expanded="@open" @onclick="Toggle">+ @AddLabel</button>
+    }
+
+    @if (open)
+    {
+        <div class="pill-popover" role="dialog" aria-label="@AddLabel">
+            <input @ref="searchBox" form="pill-picker-no-form" placeholder="@Placeholder" aria-label="@Placeholder" autocomplete="off"
+                   @bind="search" @bind:event="oninput" @onkeydown="OnKey" @onkeydown:stopPropagation="true" />
+            @{ var offer = PillChoices.Offer(Options, Selected, search); }
+            <div class="pill-list">
+                @if (offer.Count == 0) { <p class="note">Nothing matches "@search.Trim()".</p> }
+                @foreach (var (heading, items) in offer)
+                {
+                    @if (heading is not null) { <div class="group-title">@heading</div> }
+                    @foreach (var o in items)
+                    {
+                        <button type="button" class="pill-option" @onclick="() => Add(o.Key)">@o.Name</button>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<string> Selected { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<string>> SelectedChanged { get; set; }
+    /// <summary>Everything that can be picked, in the order to list it.</summary>
+    [Parameter] public IReadOnlyList<PillOption> Options { get; set; } = [];
+    [Parameter] public string AddLabel { get; set; } = "Add";
+    [Parameter] public string Placeholder { get; set; } = "Type to search…";
+    [Parameter] public string? EmptyText { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Keep the pills in the list's order (otherwise in the order they were picked).</summary>
+    [Parameter] public bool KeepListOrder { get; set; }
+
+    private bool open, focus;
+    private string search = "";
+    private ElementReference searchBox;
+
+    private string NameOf(string key) => Options.FirstOrDefault(o => o.Key == key)?.Name ?? key;
+
+    private void Toggle()
+    {
+        open = !open;
+        search = "";
+        focus = open;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focus) return;
+        focus = false;
+        try { await searchBox.FocusAsync(); } catch (InvalidOperationException) { }
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") { open = false; return; }
+        if (e.Key == "Enter" && PillChoices.First(Options, Selected, search) is { } first) await Add(first.Key);
+    }
+
+    private async Task Add(string key)
+    {
+        open = false;
+        search = "";
+        if (Selected.Contains(key)) return;
+        IReadOnlyList<string> next = [.. Selected, key];
+        await SelectedChanged.InvokeAsync(KeepListOrder ? PillChoices.InOrder(Options, next) : next);
+    }
+
+    private Task Remove(string key) => SelectedChanged.InvokeAsync(Selected.Where(x => x != key).ToList());
+}
