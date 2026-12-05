@@ -15,7 +15,8 @@ public enum Screen { Clients, Client, Household, Application, IncomeExpenses, Fu
 /// validation issues, and saving. One per window (desktop) or per browser connection (web).
 /// Screens call <see cref="Changed"/> after every edit; the session recalculates and autosaves.
 /// </summary>
-public sealed class IntakeSession(IClientStore store, IListSource lists, ICurrentUser user, TimeProvider clock, IRecentClients recent) : IDisposable
+public sealed class IntakeSession(IClientStore store, IListSource lists, ICurrentUser user, TimeProvider clock, IRecentClients recent,
+    IClientApplications? applications = null) : IDisposable
 {
     private CancellationTokenSource? saveDelay;
 
@@ -56,7 +57,10 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         Staff = await lists.GetStaffAsync();
         Vendors = await lists.GetVendorsAsync();
         Compliance = await lists.GetComplianceAsync();
+        initialized = true;
     }
+
+    private bool initialized;
 
     /// <summary>Agency-wide compliance standards (Warmth, Crisis Fuel…).</summary>
     public FuelIntake.Core.Compliance.ComplianceSettings Compliance { get; private set; } = FuelIntake.Core.Compliance.ComplianceSettings.Defaults();
@@ -410,6 +414,43 @@ public sealed class IntakeSession(IClientStore store, IListSource lists, ICurren
         baseline = ActivityLog.Snapshot(record);
         if (existing is null) ActivityLog.RecordCreated(record, Me, clock.GetLocalNow());
         await RememberAsync(folder);
+        Recalculate();
+        Screen = Screen.Client;
+        await SaveAsync();
+    }
+
+    /// <summary>
+    /// "Start fuel application" from NEKCA CRM: opens the client's Crisis Fuel application, or starts one filled in from
+    /// the shared client record (name, birth date, phone, email, address) and saves it, so the CRM shows it as started.
+    /// </summary>
+    public async Task OpenForSharedClientAsync(Guid clientId)
+    {
+        if (applications is null)
+            throw new InvalidOperationException("Opening a NEKCA CRM client needs Fuel Intake on the database (clients kept without folders).");
+        // a link can arrive while the app is still starting: the staff list and settings are needed for a new record
+        if (!initialized) await InitializeAsync();
+        var app = await applications.FindOrStartAsync(clientId);
+        if (app.StartFrom is not { } d) { await OpenAsync(app.Folder); return; }
+
+        await CloseAsync();
+        var record = NewRecord(d.FirstName?.Trim() ?? "", d.LastName?.Trim() ?? "");
+        record.IsTestData = d.IsTestData;
+        record.Client.DateOfBirth = d.DateOfBirth;
+        record.Client.Phone = d.Phone;
+        record.Client.Email = d.Email;
+        record.Client.AddressPhysical = d.Street;
+        record.Client.City = d.Town;
+        if (!string.IsNullOrWhiteSpace(d.State)) record.Client.State = d.State;
+        record.Client.Zip = d.Zip;
+        StampStaff(record);
+        Folder = app.Folder;
+        Record = record;
+        SaveConflict = false;
+        SaveError = null;
+        loadedVersion = await store.GetLastSavedAsync(app.Folder.Id);
+        baseline = ActivityLog.Snapshot(record);
+        ActivityLog.RecordCreated(record, Me, clock.GetLocalNow());
+        await RememberAsync(app.Folder);
         Recalculate();
         Screen = Screen.Client;
         await SaveAsync();

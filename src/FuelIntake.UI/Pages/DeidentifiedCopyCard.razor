@@ -1,0 +1,56 @@
+@using FuelIntake.Core.Storage
+@* The de-identified PROD → DEV copy. Only on the computer that has dev-copy.json, while the app is on PROD. *@
+
+<section class="card">
+    <h2>Copy PROD cases to DEV, with made-up details</h2>
+    <p><strong>@Copy.Description</strong></p>
+    <p class="note">
+        Makes a test client in DEV for each Fuel Intake application in PROD. Names, SSNs, phone numbers, emails, street
+        addresses, birth dates, account numbers, employers and anything typed in as a description are replaced with
+        made-up ones or left out; choices, amounts, towns and program dates are kept, so the cases behave like real ones.
+        Notes, change history and files (scans, PDFs) are never copied, and real SSNs are never read. Nothing in PROD
+        changes. Running it again only adds new cases. Start with a dry run.
+    </p>
+    <div class="actions">
+        <button class="secondary" disabled="@busy" @onclick="() => Run(true)">Dry run</button>
+        <button disabled="@(busy || !confirmed)" @onclick="() => Run(false)">Copy to DEV</button>
+        <label><input type="checkbox" @bind="confirmed" /> I ran a dry run and checked the counts</label>
+    </div>
+    @if (status is not null) { <p class="note">@status</p> }
+    @if (error is not null) { <p class="problem">@error</p> }
+    @if (report is { } r)
+    {
+        <h3>@(r.DryRun ? "Dry run: nothing was written" : "Copied to DEV")</h3>
+        <table class="edit">
+            <tbody>
+                <tr><td>Applications in PROD</td><td>@r.Cases</td></tr>
+                <tr><td>@(r.DryRun ? "Ready to copy" : "Copied")</td><td><strong>@r.Copied</strong></td></tr>
+                <tr><td>Already copied earlier (left as they are)</td><td>@r.AlreadyInDev</td></tr>
+                <tr><td>Not started yet (nothing to copy)</td><td>@r.Empty</td></tr>
+                @if (r.Refused > 0) { <tr><td class="problem">Refused by DEV's safety check</td><td>@r.Refused</td></tr> }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IDeidentifiedCopy Copy { get; set; } = default!;
+
+    private bool busy, confirmed;
+    private string? status, error;
+    private DeidentifiedCopyReport? report;
+
+    private async Task Run(bool dryRun)
+    {
+        busy = true; error = null; status = dryRun ? "Reading…" : "Copying…";
+        try
+        {
+            var progress = new Progress<string>(s => { status = s; InvokeAsync(StateHasChanged); });
+            report = await Task.Run(() => Copy.RunAsync(dryRun, progress));
+            status = null;
+            if (!dryRun) confirmed = false;
+        }
+        catch (Exception ex) { error = ex.Message; status = null; }
+        finally { busy = false; }
+    }
+}

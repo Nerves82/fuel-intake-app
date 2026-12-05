@@ -238,7 +238,7 @@ public class RowTests
     [Fact]
     public void Schema_scripts_are_numbered_and_split_on_go()
     {
-        Assert.Equal([1, 2, 3], SqlSchema.Scripts.Select(x => x.Version));
+        Assert.Equal([1, 2, 3, 4], SqlSchema.Scripts.Select(x => x.Version));
         var batches = SqlSchema.Batches("CREATE SCHEMA crm;\nGO\nCREATE TABLE crm.T (x int);\n  go  \n").ToList();
         Assert.Equal(["CREATE SCHEMA crm;", "CREATE TABLE crm.T (x int);"], batches);
     }

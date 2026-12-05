@@ -24,6 +24,16 @@ public partial class App : Application
 
         StartupLog.Write($"Starting from {AppContext.BaseDirectory}");
 
+        // a nekca-fuel-intake:// link from NEKCA CRM: hand it to the Fuel Intake already open, if there is one
+        var clientId = FuelIntake.Core.Storage.OpenClientLink.Parse(e.Args);
+        var first = OpenClientRequests.IsFirst();
+        if (!first && clientId is { } handed && OpenClientRequests.HandOver(handed))
+        {
+            StartupLog.Write("Handed a NEKCA CRM client to the Fuel Intake already open");
+            Shutdown(0);
+            return;
+        }
+
         try
         {
             // Keep WebView2's working files on the local disk, not next to the app
@@ -37,6 +47,9 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
             StartupLog.Write("Main window shown");
+            OpenClientRequests.Register();
+            if (first) OpenClientRequests.Listen(id => Dispatcher.BeginInvoke(() => window.OpenSharedClient(id)));
+            if (clientId is { } id) window.OpenSharedClient(id);
         }
         catch (Exception ex)
         {

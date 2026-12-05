@@ -41,3 +41,26 @@ public interface IDatabaseImport
 
     Task<ImportReport> RunAsync(bool dryRun, IProgress<string>? progress = null, CancellationToken ct = default);
 }
+
+/// <summary>
+/// What a de-identified copy did, or (dry run) would do. Counts only: no names, so the report can be shared.
+/// </summary>
+/// <param name="Cases">Fuel Intake cases read from PROD.</param>
+/// <param name="Copied">Copied to DEV as made-up test clients now, or (dry run) ready to copy.</param>
+/// <param name="AlreadyInDev">Copied on an earlier run (same made-up client): left as it is.</param>
+/// <param name="Empty">Cases with no application saved yet: nothing to copy.</param>
+/// <param name="Refused">Copies the DEV safety check refused (it would have looked like real data).</param>
+public sealed record DeidentifiedCopyReport(bool DryRun, int Cases, int Copied, int AlreadyInDev, int Empty, int Refused);
+
+/// <summary>
+/// Copies PROD's Fuel Intake applications into DEV with every name, SSN, phone, email, street address and birth date
+/// replaced by made-up ones (<see cref="Deidentify"/>), so the whole system can be tested on realistic cases without
+/// real client data. Reads PROD, writes only DEV. Real SSNs are never decrypted. Files (scans, PDFs) are never copied.
+/// </summary>
+public interface IDeidentifiedCopy
+{
+    /// <summary>"PROD database … → DEV database …", shown before anyone presses Copy.</summary>
+    string Description { get; }
+
+    Task<DeidentifiedCopyReport> RunAsync(bool dryRun, IProgress<string>? progress = null, CancellationToken ct = default);
+}
