@@ -53,15 +53,15 @@ h2 { font-size: 16px; color: var(--navy); margin: 0 0 12px; }
 .app-header .brand .db-badge:disabled { cursor: default; opacity: 1; }
 .app-header .brand .db-badge.dev { background: #e8730c; border: 1px solid #b85500; color: #fff; }
 .app-header .brand .db-badge.prod { background: var(--calc); border: 1px solid var(--line); color: var(--quiet); }
-.database-switch .db-choices { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
-.database-switch .db-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 200px; padding: 12px 16px;
-  background: var(--surface); color: var(--ink); border: 2px solid var(--line); border-radius: 8px; text-align: left; }
+.database-switch .db-choices { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.database-switch .db-choice { padding: 6px 14px; background: var(--surface); color: var(--ink); border: none; border-radius: 0; font-size: 14px; }
+.database-switch .db-choice + .db-choice { border-left: 1px solid var(--line); }
 .database-switch .db-choice:hover:not(:disabled) { background: var(--secondary-hover); color: var(--ink); }
-.database-switch .db-choice strong { font-size: 18px; letter-spacing: .04em; }
-.database-switch .db-choice span { font-size: 13px; color: var(--quiet); }
-.database-switch .db-choice.prod.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.database-switch .db-choice.dev.on { border-color: #e8730c; box-shadow: inset 0 0 0 1px #e8730c; }
-.database-switch .db-choice.on::after { content: "✓ In use"; font-size: 12px; font-weight: 600; margin-top: 4px; }
+.database-switch .db-choice span { color: var(--quiet); }
+.database-switch .db-choice.on { font-weight: 600; cursor: default; }
+.database-switch .db-choice.on span { color: inherit; }
+.database-switch .db-choice.prod.on, .database-switch .db-choice.prod.on:hover { background: var(--accent); color: var(--on-accent); }
+.database-switch .db-choice.dev.on, .database-switch .db-choice.dev.on:hover { background: #e8730c; color: #fff; }
 .database-switch .db-confirm { border-radius: 8px; padding: 10px 14px; margin-top: 8px; border: 1px solid var(--line); background: var(--calc); }
 .database-switch .db-confirm.dev { border-color: #e8730c; background: #e8730c1a; }
 
