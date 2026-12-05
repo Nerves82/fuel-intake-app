@@ -18,8 +18,14 @@ public class PacketAndStorageTests
     [Fact]
     public void StaffOnlyPacks_AreMarked()
     {
-        Assert.True(PacketCatalog.CoverAndGoEngage.StaffOnly);
+        Assert.True(PacketCatalog.All.StaffOnly); // a print of everything is never uploaded
         Assert.False(PacketCatalog.IntakePackage.StaffOnly);
+        // the Cover Sheet and GoEngage Data forms are gone; their older PDFs are still kept back from GoEngage
+        Assert.DoesNotContain("CoverSheet", Enum.GetNames<FormId>());
+        Assert.DoesNotContain("GoEngageData", Enum.GetNames<FormId>());
+        Assert.True(FuelIntake.Core.Uploads.GoEngageUploads.IsStaffOnly("T_Sampleton_cover_sheet_12_04_26.pdf"));
+        Assert.True(FuelIntake.Core.Uploads.GoEngageUploads.IsStaffOnly("T_Sampleton_staff_only_forms_12_04_26.pdf"));
+        Assert.Equal(PacketCatalog.ApplicationPack, PacketCatalog.DefaultPack);
     }
 
     [Fact]

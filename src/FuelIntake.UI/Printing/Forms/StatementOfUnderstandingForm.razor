@@ -1,0 +1,39 @@
+@* Vermont DCF, ESD: LIHEAP Crisis Fuel Assistance Program Statement of Understanding (ESD Form 204NST, Rev 11/11),
+   redrawn from the office's paper copy (Dec 2026). Filled: the applicant's printed name, the dates beside the signatures
+   (the application date) and the CAP name/location (Settings). The applicant signs (yellow) and the Crisis Fuel Program
+   rep signs (blue); a copy goes to the client. *@
+@{
+    var c = P.C; var s = P.Settings;
+    var cap = string.IsNullOrWhiteSpace(s.CapName) ? "NEKCA" : s.CapName;
+    if (!string.IsNullOrWhiteSpace(s.OfficeLocation)) cap += " / " + s.OfficeLocation;
+}
+<div class="sheet cf cf-204">
+    <div class="cf-204-agency">Vermont Department for Children and Families<br />Economic Services Division<br />Low Income Home Energy Assistance Program</div>
+    <div class="cf-204-title">Low Income Home Energy Assistance<br />Crisis Fuel Assistance Program<br />Statement of Understanding</div>
+
+    <p class="cf-204-body">I understand that if I apply for or receive home heating assistance under the Crisis Fuel Assistance Program, during regular
+        business hours or through the after-hours crisis line, it is my responsibility to check my heating system tank gauge regularly to
+        prevent future emergencies. I understand that should I need assistance in the future, I must apply at the ¼ tank level. If I allow the
+        tank to run dry before seeking assistance, the Crisis Fuel Program will <u>not</u> assist with any costs related to the lack of fuel in
+        the tank. The costs that are <u>not</u> covered under the Crisis Fuel Assistance Program include but are not limited to:</p>
+    <div class="cf-204-list">Special Trip Fee<br />Pressure Test Cost<br />Furnace Start Up Fee<br />Service Charges</div>
+
+    <div class="cf-line-row cf-204-name">
+        <span>I</span>
+        <span class="cf-fill" style="width:3.6in">@c.ClientFullName<span class="cf-under"><span class="hl-y ital">Applicant Name, please print</span></span></span>
+        <span>understand that effective as of today’s date</span>
+    </div>
+    <p class="cf-204-body cf-204-spaced">the Crisis Fuel Program will not provide assistance for Special Trip Fees, Pressure Tests, Start Up Fees or any other costs
+        associated with running out of fuel. I have been provided with a copy of this statement of understanding. The original will remain
+        a permanent record in my file at the Community Action Agency.</p>
+
+    <div class="cf-204-sig"><span class="hl-y">Applicant Signature:</span><span class="cf-fill grow"></span><span class="hl-y">Date:</span><span class="cf-fill" style="width:1.3in">@P.AppDate</span></div>
+    <div class="cf-204-sig"><span class="hl-b">Crisis Fuel Program Rep Signature:</span><span class="cf-fill grow"></span><span class="hl-b">Date:</span><span class="cf-fill" style="width:1.3in">@P.AppDate</span></div>
+    <div class="cf-204-sig"><span>CAP name/Location :</span><span class="cf-fill grow">@cap</span></div>
+
+    <div class="cf-204-rev">ESD FORM: 204NST<br /><br />Rev: &nbsp; 11/11</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PrintContext P { get; set; } = default!;
+}

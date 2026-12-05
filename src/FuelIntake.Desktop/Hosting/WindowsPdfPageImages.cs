@@ -14,6 +14,24 @@ public sealed class WindowsPdfPageImages : IPdfPageImages
 
     public bool Available => true;
 
+    /// <summary>Just one page, at thumbnail size (the Forms tab's cards).</summary>
+    public async Task<GrayImage?> PageAsync(byte[] pdf, int page, CancellationToken ct = default)
+    {
+        using var source = new InMemoryRandomAccessStream();
+        await source.WriteAsync(pdf.AsBuffer());
+        source.Seek(0);
+        var doc = await PdfDocument.LoadFromStreamAsync(source);
+        if (page < 0 || page >= doc.PageCount) return null;
+        using var p = doc.GetPage((uint)page);
+        using var stream = new InMemoryRandomAccessStream();
+        await p.RenderToStreamAsync(stream, new PdfPageRenderOptions
+        {
+            DestinationWidth = (uint)Math.Round(p.Size.Width / 96 * 60),
+            DestinationHeight = (uint)Math.Round(p.Size.Height / 96 * 60),
+        });
+        return await PaddleScanReader.GrayAsync(stream, null);
+    }
+
     public async Task<IReadOnlyList<GrayImage>> RenderAsync(byte[] pdf, CancellationToken ct = default)
     {
         using var source = new InMemoryRandomAccessStream();

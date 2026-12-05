@@ -1,0 +1,562 @@
+@* The Forms tab (new, beside Print): every form on its own card with a preview and where it stands. A form the client
+   signs shows its signed copy once that's in; until then (and for forms nobody signs) the app makes it fresh. Pick
+   forms and the client's documents, then print or save them as one PDF, in packet order. See FormSheets. *@
+@using FuelIntake.Core.Packets
+@using FuelIntake.Core.Documents
+@using FuelIntake.Core.Storage
+@using FuelIntake.UI.Printing
+@implements IDisposable
+@inject IntakeSession Session
+@inject PacketRenderer Renderer
+@inject IPdfPrinter Printer
+@inject IFileOutput Output
+@inject FuelIntake.Core.Import.IFilePicker Picker
+@inject FuelIntake.Core.Uploads.IPdfMerger Merger
+@inject ClientFiles Files
+@inject FuelIntake.Core.Import.IPdfPageImages PageImages
+@inject FuelIntake.Core.Hosting.IPrintFiles PrintFiles
+
+<h1>Forms</h1>
+<p class="lead">Every form for this client, each on its own. Signed forms show the signed copy; the rest are made fresh from the
+    answers. Click the forms (and documents) you want, then <b>Print</b> or <b>Save PDF</b>: they go in packet order.</p>
+
+<section class="card forms-quick">
+    <span class="note">Quick pick:</span>
+    @foreach (var pack in QuickPacks)
+    {
+        var p = pack;
+        <button class="secondary small" @onclick="() => PickPack(p)">@Short(p)</button>
+    }
+    <button class="link" @onclick="ClearPicks">Clear</button>
+    <span class="spacer"></span>
+    <button class="secondary" disabled="@(busy || scanBusy)" @onclick="PickSignedScan">@(scanBusy ? "Reading the scan…" : "Add signed scan…")</button>
+</section>
+
+@if (review is not null)
+{
+    <section class="card forms-review">
+        <h2>Signed scan: @reviewScan?.Name</h2>
+        <p class="note">Each page with a page code was matched to its form. Check them, and pick the form and page for any the app couldn't read
+            (the 201SF has no codes). Each form's signed pages are saved as its own signed copy; the scan is kept too.</p>
+        <div class="review-grid">
+            @foreach (var p in review)
+            {
+                var rp = p;
+                <div class="review-page @(rp.Choice.Length == 0 ? "left-out" : "")">
+                    @if (rp.Thumb is not null) { <img src="@rp.Thumb" alt="Scan page @(rp.Index + 1)" /> }
+                    else { <div class="no-thumb">Page @(rp.Index + 1)</div> }
+                    <div class="small">Scan page @(rp.Index + 1)</div>
+                    <select @bind="rp.Choice">
+                        <option value="">Leave out</option>
+                        @foreach (var (key, label) in reviewSpots) { <option value="@key">@label</option> }
+                    </select>
+                    @if (rp.Note is not null) { <div class="note small">@rp.Note</div> }
+                </div>
+            }
+        </div>
+        <div class="actions">
+            <button disabled="@scanBusy" @onclick="ApplySignedScan">@(scanBusy ? "Saving…" : "Save the signed copies")</button>
+            <button class="secondary" disabled="@scanBusy" @onclick="() => { review = null; reviewScan = null; }">Cancel</button>
+        </div>
+    </section>
+}
+@if (message is not null) { <p class="@(isError ? "problem" : "ok")">@message</p> }
+
+<h2 class="sub">Forms</h2>
+@if (sheets is null) { <p class="note">Getting the forms ready…</p> }
+else
+{
+    <div class="sheet-grid">
+        @foreach (var s in sheets)
+        {
+            var sheet = s;
+            var on = pickedForms.Contains(sheet.Form);
+            var useSigned = UsesSigned(sheet);
+            <div class="sheet-card @(on ? "picked" : "") @StatusClass(sheet)" @onclick="() => ToggleForm(sheet.Form)">
+                <div class="sheet-thumb @(landscape.Contains(sheet.Form) && !useSigned ? "landscape" : "")">
+                    @if (useSigned)
+                    {
+                        @if (Thumb(sheet.Signed!.FileName, sheet.Signed.Pages.FirstOrDefault()) is { } img) { <img src="@img" alt="@sheet.Title (signed)" /> }
+                        else { <div class="no-thumb">Signed copy<br />@sheet.Signed.Pages.Count page@(sheet.Signed.Pages.Count == 1 ? "" : "s")</div> }
+                    }
+                    else if (previews.TryGetValue(sheet.Form, out var html))
+                    {
+                        <iframe srcdoc="@html" tabindex="-1" title="@sheet.Title" loading="lazy"></iframe>
+                    }
+                </div>
+                <div class="sheet-name">
+                    @if (on) { <span class="tick" aria-hidden="true">✓</span> }
+                    @sheet.Title
+                </div>
+                <div class="sheet-badges">
+                    @if (Signing.ClientSigns(sheet.Form)) { <span class="badge client-signs">client signs</span> }
+                    @if (Signing.StaffSigns(sheet.Form)) { <span class="badge staff-signs">staff signs</span> }
+                </div>
+                <div class="sheet-status small">
+                    @switch (sheet.Status)
+                    {
+                        case SheetStatus.Signed:
+                            <span class="badge signed">signed</span> @Date(sheet.SignedAt) @(sheet.SignedBy is null ? "" : $"· {sheet.SignedBy}")
+                            break;
+                        case SheetStatus.Waiting:
+                            <span class="badge waiting">waiting for signatures</span> <span>printed @Date(sheet.PrintedAt)</span>
+                            break;
+                        case SheetStatus.NeedsSignature:
+                            <span class="badge pending">needs client signature</span>
+                            break;
+                        default:
+                            <span class="note">made fresh every time</span>
+                            break;
+                    }
+                </div>
+                @if (sheet.Status == SheetStatus.Signed && sheet.Changed && !fresh.Contains(sheet.Form))
+                {
+                    <div class="note warn small">The answers on this form changed since it was signed.</div>
+                }
+                <div class="sheet-actions" @onclick:stopPropagation="true">
+                    <button class="link" disabled="@busy" @onclick="() => OpenForm(sheet)">Open</button>
+                    @if (sheet.Status == SheetStatus.Signed)
+                    {
+                        @if (fresh.Contains(sheet.Form))
+                        {
+                            <button class="link" @onclick="() => fresh.Remove(sheet.Form)">Use the signed copy</button>
+                        }
+                        else
+                        {
+                            <button class="link" title="Print a new unsigned copy (to sign again)" @onclick="() => { fresh.Add(sheet.Form); pickedForms.Add(sheet.Form); Rename(); }">Use a fresh copy to re-sign</button>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<h2 class="sub">Client's documents</h2>
+@if (docs is { Count: 0 }) { <p class="note">No other PDFs in this client's files.</p> }
+else if (docs is not null)
+{
+    <div class="sheet-grid">
+        @foreach (var d in docs)
+        {
+            var name = d;
+            var on = pickedDocs.Contains(name);
+            <div class="sheet-card doc @(on ? "picked" : "")" @onclick="() => ToggleDoc(name)">
+                <div class="sheet-thumb">
+                    @if (Thumb(name, 0) is { } img) { <img src="@img" alt="@name" /> }
+                    else { <div class="no-thumb">PDF</div> }
+                </div>
+                <div class="sheet-name">@if (on) { <span class="tick" aria-hidden="true">✓</span> }@name</div>
+                <div class="sheet-actions" @onclick:stopPropagation="true">
+                    <button class="link" @onclick="() => OpenFile(name)">Open</button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="forms-bar">
+    <span><b>@pickedForms.Count</b> form@(pickedForms.Count == 1 ? "" : "s")@(pickedDocs.Count > 0 ? $", {pickedDocs.Count} document{(pickedDocs.Count == 1 ? "" : "s")}" : "")</span>
+    <label class="forms-name">File name <input @bind="fileName" @bind:after="() => named = true" /></label>
+    <span class="spacer"></span>
+    <button class="secondary" disabled="@(busy || Nothing)" @onclick="PrintPicked">@(busy && printing ? "Making the PDF…" : "Print")</button>
+    <button disabled="@(busy || Nothing)" @onclick="SavePicked">@(busy && !printing ? "Saving…" : "Save PDF")</button>
+</div>
+
+@code {
+    private IReadOnlyList<FormSheet>? sheets;
+    private readonly Dictionary<FormId, string> previews = [];
+    private readonly Dictionary<FormId, string?> fingerprints = [];
+    private readonly Dictionary<FormId, int> generatedPages = [];
+    /// <summary>Forms printed sideways (the intake pages): their preview is turned to fit the card.</summary>
+    private readonly HashSet<FormId> landscape = [];
+    private readonly Dictionary<string, string?> thumbs = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<string>? docs;
+    private IReadOnlyList<string> allFiles = [];
+    private readonly HashSet<FormId> pickedForms = [];
+    private readonly HashSet<string> pickedDocs = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Signed forms staff chose to print fresh (to sign again).</summary>
+    private readonly HashSet<FormId> fresh = [];
+    private string fileName = "";
+    private bool named, busy, printing, isError, scanBusy, disposed, thumbing;
+    private string? message;
+
+    private bool Nothing => pickedForms.Count == 0 && pickedDocs.Count == 0;
+    private string Id => Session.Folder!.Id;
+
+    private static readonly PacketDefinition[] QuickPacks =
+        [PacketCatalog.IntakePackage, PacketCatalog.ApplicationPack, PacketCatalog.ConsentForms, PacketCatalog.FormsToSign, PacketCatalog.EligibilityReview, PacketCatalog.ExpeditedSeasonalFuel];
+
+    private static string Short(PacketDefinition p) =>
+        p == PacketCatalog.IntakePackage ? "Intake" : p == PacketCatalog.ApplicationPack ? "Application pack" : p == PacketCatalog.ConsentForms ? "Consent forms"
+        : p == PacketCatalog.FormsToSign ? "Everything the client signs" : p == PacketCatalog.EligibilityReview ? "201SF" : "Expedited SF + 201SF";
+
+    protected override async Task OnInitializedAsync()
+    {
+        PickPack(PacketCatalog.DefaultPack);
+        await LoadAsync();
+    }
+
+    private PrintContext Context() => new(Session.Record!, Session.Calc!, Session.Settings, Session.Today);
+
+    /// <summary>Each form's fresh copy (preview, fingerprint, pages) and where each stands.</summary>
+    private async Task LoadAsync()
+    {
+        try
+        {
+            allFiles = await Session.ClientFilesAsync();
+            var forms = FormSheets.FormsFor(Session.HasStateReview, Session.HasExpedited);
+            foreach (var f in forms)
+            {
+                var html = await Renderer.RenderAsync(Context(), [f], PacketCatalog.Title(f));
+                previews[f] = html.Replace("</head>", ThumbStyle + "</head>");
+                if (html.Contains("class=\"sheet landscape", StringComparison.Ordinal)) landscape.Add(f);
+                fingerprints[f] = FormSheets.Fingerprint(html);
+                generatedPages[f] = Math.Max(1, CountSheets(html));
+            }
+            sheets = FormSheets.Build(Session.Record!, forms, allFiles, f => fingerprints.GetValueOrDefault(f));
+            var signedFiles = FormSheets.SignedFiles(Session.Record!);
+            docs = allFiles.Where(f => f.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) && !signedFiles.Contains(f))
+                .Order(StringComparer.OrdinalIgnoreCase).ToList();
+            pickedForms.IntersectWith(forms);
+            pickedDocs.IntersectWith(docs);
+            if (!named) Rename();
+        }
+        catch (Exception ex) { isError = true; message = "Couldn't get the forms ready: " + ex.Message; sheets ??= []; docs ??= []; }
+    }
+
+    /// <summary>In a card, the form's first page fills the frame (no page gap or shadow).</summary>
+    private const string ThumbStyle = "<style>body{background:#fff!important;overflow:hidden}.sheet{margin:0!important;box-shadow:none!important}</style>";
+
+    private static int CountSheets(string html)
+    {
+        var n = 0;
+        for (var i = html.IndexOf("<div class=\"sheet", StringComparison.Ordinal); i >= 0; i = html.IndexOf("<div class=\"sheet", i + 1, StringComparison.Ordinal)) n++;
+        return n;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (sheets is null || docs is null || !PageImages.Available || thumbing) return;
+        // thumbnails of signed copies and documents, one at a time, after the cards are on screen
+        var wanted = sheets.Where(UsesSigned).Select(s => (s.Signed!.FileName, s.Signed.Pages.FirstOrDefault()))
+            .Concat(docs.Select(d => (d, 0))).Where(x => !thumbs.ContainsKey(Key(x.Item1, x.Item2))).ToList();
+        if (wanted.Count == 0) return;
+        thumbing = true;
+        try
+        {
+        foreach (var (file, page) in wanted)
+        {
+            if (disposed) return;
+            string? uri = null;
+            try
+            {
+                var bytes = await File.ReadAllBytesAsync(await Output.LocateAsync(Id, file));
+                if (await PageImages.PageAsync(bytes, page) is { } image)
+                    uri = "data:image/png;base64," + Convert.ToBase64String(FuelIntake.Core.Import.GrayPng.Thumbnail(image, 300));
+            }
+            catch (Exception) { /* no thumbnail: the card says what it is */ }
+            thumbs[Key(file, page)] = uri;
+        }
+        }
+        finally { thumbing = false; }
+        StateHasChanged();
+    }
+
+    private static string Key(string file, int page) => $"{file}|{page}";
+    private string? Thumb(string file, int page) => thumbs.GetValueOrDefault(Key(file, page));
+
+    private bool UsesSigned(FormSheet s) => s.Status == SheetStatus.Signed && s.Signed is not null && !fresh.Contains(s.Form);
+
+    private static string StatusClass(FormSheet s) => s.Status switch
+    {
+        SheetStatus.Signed => "is-signed",
+        SheetStatus.Waiting => "is-waiting",
+        SheetStatus.NeedsSignature => "is-needs",
+        _ => "",
+    };
+
+    private string Date(DateTimeOffset? d) => d is { } x ? x.ToLocalTime().ToString("MMM d", System.Globalization.CultureInfo.GetCultureInfo("en-US")) : "";
+
+    // ---- picking
+
+    private void PickPack(PacketDefinition pack)
+    {
+        pickedForms.Clear();
+        pickedDocs.Clear();
+        var shown = FormSheets.FormsFor(Session.HasStateReview, Session.HasExpedited);
+        foreach (var f in PacketCatalog.FormsFor(pack, Session.Record!.Application.CrisisType, Session.HasStateReview).Where(shown.Contains))
+            pickedForms.Add(f);
+        named = false;
+        Rename();
+    }
+
+    private void ClearPicks() { pickedForms.Clear(); pickedDocs.Clear(); named = false; Rename(); }
+
+    private void ToggleForm(FormId f)
+    {
+        if (!pickedForms.Remove(f)) pickedForms.Add(f);
+        Rename();
+    }
+
+    private void ToggleDoc(string name)
+    {
+        if (!pickedDocs.Remove(name)) pickedDocs.Add(name);
+        Rename();
+    }
+
+    /// <summary>The file name follows the picks until staff type their own.</summary>
+    private void Rename()
+    {
+        if (named) return;
+        var pattern = FormSheets.NamePattern(pickedForms, Session.Record!.Application.CrisisType, Session.HasStateReview, pickedDocs.Count > 0);
+        fileName = PacketCatalog.ExpandFileName(pattern, Session.Record.Client.FirstName, Session.Record.Client.LastName, Session.Today, Session.Settings.FileDateFormat);
+    }
+
+    // ---- making the PDF
+
+    private sealed record Built(byte[] Pdf, IReadOnlyList<(FormId Form, int Pages, string? Fingerprint)> ToSign, int PrintId);
+
+    /// <summary>The picked forms (signed copies where they're in, fresh ones otherwise) and documents, in packet order.</summary>
+    private async Task<Built> BuildAsync(string title)
+    {
+        var order = sheets!.Where(s => pickedForms.Contains(s.Form)).OrderBy(s => (int)s.Form).ToList();
+        var generated = order.Where(s => !UsesSigned(s)).Select(s => s.Form).ToList();
+        var printId = PageCodes.NewPrintId();
+        var sources = new List<byte[]>();
+        IReadOnlyList<PageRef?> map = [];
+        if (generated.Count > 0)
+        {
+            var html = await Renderer.RenderAsync(Context(), generated, title);
+            var (marked, pages) = PageCodes.Mark(html, _ => printId);
+            map = pages;
+            sources.Add(await Printer.PrintAsync(marked));
+        }
+        var files = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        async Task<int> SourceOf(string file)
+        {
+            if (files.TryGetValue(file, out var i)) return i;
+            sources.Add(await File.ReadAllBytesAsync(await Output.LocateAsync(Id, file)));
+            return files[file] = sources.Count - 1;
+        }
+
+        var parts = new List<(int Source, int Page)>();
+        foreach (var s in order)
+        {
+            if (UsesSigned(s))
+            {
+                var src = await SourceOf(s.Signed!.FileName);
+                parts.AddRange(s.Signed.Pages.Select(p => (src, p)));
+            }
+            else
+                parts.AddRange(map.Select((r, i) => (r, i)).Where(x => x.r?.Form == s.Form).Select(x => (0, x.i)));
+        }
+        foreach (var d in pickedDocs.Order(StringComparer.OrdinalIgnoreCase))
+        {
+            var src = await SourceOf(d);
+            var count = await Merger.PageCountAsync(sources[src]);
+            parts.AddRange(Enumerable.Range(0, count).Select(p => (src, p)));
+        }
+        var pdf = await Merger.ComposeAsync(sources, parts);
+        var toSign = generated.Where(Signing.ClientSigns)
+            .Select(f => (f, Math.Max(1, map.Count(r => r?.Form == f)), fingerprints.GetValueOrDefault(f))).ToList();
+        return new Built(pdf, toSign, printId);
+    }
+
+    private async Task PrintPicked()
+    {
+        busy = true; printing = true; message = null; isError = false;
+        try
+        {
+            await Session.SaveAsync();
+            var name = ClientFolders.SafeName(fileName.Trim()) + ".pdf";
+            var built = await BuildAsync(Path.GetFileNameWithoutExtension(name));
+            await PrintFiles.OpenAsync(name, built.Pdf);
+            await RecordAsync(built);
+            message = $"Opened {name} to print." + SignNote(built) + " The printout isn't kept: use Save PDF for a copy in the client's files.";
+        }
+        catch (Exception ex) { isError = true; message = "Couldn't make the PDF: " + ex.Message; }
+        finally { busy = false; printing = false; }
+    }
+
+    private async Task SavePicked()
+    {
+        busy = true; printing = false; message = null; isError = false;
+        try
+        {
+            await Session.SaveAsync();
+            var name = ClientFolders.SafeName(fileName.Trim()) + ".pdf";
+            var r = Session.Record!;
+            if (allFiles.Contains(name, StringComparer.OrdinalIgnoreCase) && (Signing.IsSigned(r, name) || FormSheets.SignedFiles(r).Contains(name)))
+                throw new InvalidOperationException($"{name} is a signed copy: saving would replace it. Change the file name.");
+            var built = await BuildAsync(Path.GetFileNameWithoutExtension(name));
+            var at = await Output.SaveAsync(Id, name, built.Pdf);
+            await Files.SavedAsync(Path.GetFileName(at), built.Pdf);
+            await RecordAsync(built);
+            message = $"Saved {Path.GetFileName(at)}." + SignNote(built);
+            await LoadAsync();
+            await Output.OpenAsync(at);
+        }
+        catch (Exception ex) { isError = true; message = "Couldn't save the PDF: " + ex.Message; }
+        finally { busy = false; }
+    }
+
+    private static string SignNote(Built b) => b.ToSign.Count == 0 ? ""
+        : $" {string.Join(", ", b.ToSign.Select(t => PacketCatalog.Title(t.Form)))} {(b.ToSign.Count == 1 ? "is" : "are")} now waiting for signatures: when the signed pages come back, use Add signed scan.";
+
+    /// <summary>Forms printed fresh that the client signs are now waiting for their signed copy.</summary>
+    private async Task RecordAsync(Built b)
+    {
+        if (b.ToSign.Count == 0) return;
+        await Session.FormsPrintedAsync(b.ToSign, b.PrintId);
+        foreach (var t in b.ToSign) fresh.Remove(t.Form);
+        await LoadAsync();
+    }
+
+    private async Task OpenForm(FormSheet s)
+    {
+        message = null; isError = false;
+        try
+        {
+            if (UsesSigned(s)) { await OpenFile(s.Signed!.FileName); return; }
+            busy = true;
+            var html = await Renderer.RenderAsync(Context(), [s.Form], s.Title);
+            await PrintFiles.OpenAsync(PacketCatalog.ExpandFileName(PacketCatalog.SingleFormPattern(s.Form), Session.Record!.Client.FirstName,
+                Session.Record.Client.LastName, Session.Today, Session.Settings.FileDateFormat) + "_preview.pdf", await Printer.PrintAsync(html));
+        }
+        catch (Exception ex) { isError = true; message = $"Couldn't open {s.Title}: " + ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task OpenFile(string name)
+    {
+        try { await Output.OpenAsync(await Output.LocateAsync(Id, name)); }
+        catch (Exception ex) { isError = true; message = $"Couldn't open {name}: " + ex.Message; }
+    }
+
+    // ---- a scan of signed pages: each page matched to its form, checked, then one signed copy per form
+
+    private sealed class ReviewPage
+    {
+        public int Index { get; init; }
+        public string? Thumb { get; init; }
+        public string? Note { get; init; }
+        /// <summary>"Application:2", or "" to leave it out.</summary>
+        public string Choice { get; set; } = "";
+    }
+
+    private List<ReviewPage>? review;
+    private List<(string Key, string Label)> reviewSpots = [];
+    private FuelIntake.Core.Documents.PickedFile? reviewScan;
+    private IReadOnlyList<ScannedPage> reviewPages = [];
+
+    private async Task PickSignedScan()
+    {
+        scanBusy = true; message = null; isError = false; review = null; reviewScan = null;
+        try
+        {
+            var picked = await Picker.PickPdfsAsync();
+            if (picked.Count == 0) return;
+            if (picked.Count > 1) throw new InvalidOperationException("Pick one scan (all the signed pages in one PDF).");
+            var scan = picked[0];
+            if (scan.Content.Length > ClientDocuments.MaxBytes) throw new InvalidOperationException($"{scan.Name} is bigger than {ClientDocuments.MaxBytes / 1024 / 1024} MB.");
+            if (!ClientDocuments.IsPdf(scan.Content)) throw new InvalidOperationException($"{scan.Name} isn't a PDF.");
+
+            var pages = new List<ScannedPage>();
+            var thumbsOf = new List<string?>();
+            IReadOnlyList<FuelIntake.Core.Import.GrayImage> images = [];
+            if (PageImages.Available)
+            {
+                try { images = await PageImages.RenderAsync(scan.Content); }
+                catch (Exception) { images = []; }
+            }
+            if (images.Count > 0)
+                for (var i = 0; i < images.Count; i++)
+                {
+                    pages.Add(new(i, PageCodes.Read(images[i]), SignedPages.IsBlank(images[i])));
+                    thumbsOf.Add("data:image/png;base64," + Convert.ToBase64String(FuelIntake.Core.Import.GrayPng.Thumbnail(images[i])));
+                }
+            else
+            {
+                var count = await Merger.PageCountAsync(scan.Content);
+                for (var i = 0; i < count; i++) { pages.Add(new(i, null, false)); thumbsOf.Add(null); }
+            }
+
+            var (placed, left) = FormSheets.Match(Session.Record!, pages);
+            reviewSpots = FormSheets.FormsFor(Session.HasStateReview, Session.HasExpedited).Where(Signing.ClientSigns)
+                .SelectMany(f => Enumerable.Range(1, PagesOf(f, FormSheets.PrintIdOf(pages, f)))
+                    .Select(p => ($"{f}:{p}", $"{PacketCatalog.Title(f)}{(PagesOf(f, null) > 1 || p > 1 ? $", page {p}" : "")}")))
+                .ToList();
+            review = pages.Select(p => new ReviewPage
+            {
+                Index = p.Index, Thumb = thumbsOf[p.Index], Note = left.FirstOrDefault(l => l.ScanPage == p.Index)?.Reason,
+                Choice = placed.FirstOrDefault(x => x.ScanPage == p.Index) is { } a ? $"{a.Form}:{a.Page}" : "",
+            }).ToList();
+            reviewScan = scan;
+            reviewPages = pages;
+            if (images.Count == 0) { isError = false; message = "This computer can't read the page codes here: pick the form and page for each scanned page."; }
+        }
+        catch (Exception ex) { isError = true; message = "Couldn't read the scan: " + ex.Message; review = null; }
+        finally { scanBusy = false; }
+    }
+
+    /// <summary>How many pages the form has: as printed with that printout, else a fresh copy's.</summary>
+    private int PagesOf(FormId f, int? printId) =>
+        (printId is { } id ? FormSheets.PagesPrinted(Session.Record!, f, id) : null) ?? generatedPages.GetValueOrDefault(f, 1);
+
+    private async Task ApplySignedScan()
+    {
+        if (review is null || reviewScan is not { } scan) return;
+        var chosen = review.Where(p => p.Choice.Length > 0).ToList();
+        if (chosen.GroupBy(p => p.Choice).FirstOrDefault(g => g.Count() > 1) is { } twice)
+        {
+            isError = true;
+            message = $"Scan pages {string.Join(" and ", twice.Select(p => p.Index + 1))} are both set to the same page: pick one.";
+            return;
+        }
+        if (chosen.Count == 0) { isError = true; message = "No page is set to go anywhere."; return; }
+        scanBusy = true; message = null; isError = false;
+        var done = new List<string>();
+        try
+        {
+            var r = Session.Record!;
+            var existing = (await Session.ClientFilesAsync()).ToList();
+            // the scan itself is kept among the client's files, as it came
+            var scanName = ClientDocuments.UniqueName(scan.Name, existing);
+            await Output.SaveAsync(Id, scanName, scan.Content);
+            await Files.SavedAsync(scanName, scan.Content);
+            existing.Add(scanName);
+
+            var assignments = chosen.Select(p =>
+            {
+                var parts = p.Choice.Split(':');
+                return new ScanAssignment(p.Index, Enum.Parse<FormId>(parts[0]), int.Parse(parts[1]));
+            }).ToList();
+            foreach (var form in assignments.GroupBy(a => a.Form).OrderBy(g => (int)g.Key))
+            {
+                var printId = FormSheets.PrintIdOf(reviewPages, form.Key);
+                var pages = FormSheets.Compose(PagesOf(form.Key, printId), form);
+                var sources = new List<byte[]> { scan.Content };
+                if (pages.Any(p => !p.FromScan))
+                    sources.Add(await Printer.PrintAsync(await Renderer.RenderAsync(Context(), [form.Key], PacketCatalog.Title(form.Key))));
+                var pdf = await Merger.ComposeAsync(sources, pages.Select(p => (p.FromScan ? 0 : 1, p.Index)).ToList());
+                var name = ClientDocuments.UniqueName(FormSheets.SignedFileName(form.Key, r.Client.FirstName, r.Client.LastName, Session.Today, Session.Settings.FileDateFormat) + ".pdf", existing);
+                await Output.SaveAsync(Id, name, pdf);
+                await Files.SavedAsync(name, pdf);
+                existing.Add(name);
+                var fingerprint = FormSheets.PrintedFingerprint(r, form.Key, printId) ?? fingerprints.GetValueOrDefault(form.Key);
+                await Session.SignedFormAddedAsync(form.Key, name, pages.Count, fingerprint, scanName);
+                fresh.Remove(form.Key);
+                var filled = pages.Count(p => !p.FromScan);
+                done.Add($"{PacketCatalog.Title(form.Key)} → {name}{(filled > 0 ? $" ({filled} page{(filled == 1 ? "" : "s")} without a signature line from a fresh copy)" : "")}");
+            }
+            message = $"Signed copies saved: {string.Join("; ", done)}. The scan is kept as {scanName}.";
+            review = null; reviewScan = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) { isError = true; message = (done.Count > 0 ? $"Saved: {string.Join("; ", done)}. Then stopped: " : "Couldn't save the signed copies: ") + ex.Message; }
+        finally { scanBusy = false; }
+    }
+
+    public void Dispose() => disposed = true;
+}

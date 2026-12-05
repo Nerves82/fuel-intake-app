@@ -54,7 +54,7 @@
     </section>
 
     <PacketPicker PackIndex="packIndex" Selected="selected" PackPicked="PickPack" FormToggled="t => Toggle(t.Form, t.On)"
-                  StaffOnlyWarning="false" Group="blank-pack"
+                  Group="blank-pack"
                   PackNote="The Application Forms Pack adds the Fuel Order; tick the Electric Pledge too for a disconnect notice." />
 
     <section class="card">
@@ -91,7 +91,7 @@
 </main>
 
 @code {
-    private int packIndex = 2; // Application Forms Pack, as on the Print tab
+    private int packIndex = PacketCatalog.Packs.ToList().IndexOf(PacketCatalog.DefaultPack); // as on the Print tab
     private HashSet<FormId> selected = [];
     private string fileName = "";
     private bool withStaff, openAfter = true, busy, previewing, isError, scrollToPreview;

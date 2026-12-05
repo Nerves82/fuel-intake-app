@@ -880,6 +880,54 @@ Step 2 of "one click from a call to a fuel application" (Steve, Dec 4).
   of data for the database (DEV test clients only, PROD real clients only).
 - Only when clients are kept in the database without folders (PROD is). Household and SSNs are filled in on the
   application as usual; the CRM never has them.
+## Consent forms (2026-12-04)
+
+- Steve supplied photos of the four consent forms signed with every application. They're redrawn as app forms (wording as
+  printed, including the forms' own spellings like "Fmailies", "Counites", "reveiving"), in packet order after the
+  Income/Expense Worksheet:
+  - **NEKCA Consent for Release** (`NekcaConsent`): participant name, DOB, dates (application date); "Self and Family",
+    "NEKCA Outreach" preprinted; the expiry condition is left for staff to write. Client and staff sign.
+  - **Community Partners Release** (`PartnersRelease`, Feb 22 2022): client name twice, date. Client signs (and initials
+    any agency not to share with).
+  - **ESD Release to 3SquaresVT** (`ThreeSquaresRelease`): client name, DOB, organization (Settings → CAP name), printed
+    name, date. Client signs; copy to client.
+  - **Statement of Understanding, ESD 204NST** (`StatementOfUnderstanding`): applicant name, dates, CAP name/location.
+    Applicant and Crisis Fuel rep sign; copy to client.
+- Pack **Consent forms**; they're also in **Forms the client signs** and in "Print forms to sign" (`Signing.SignaturePacks`).
+- They carry page codes (form numbers 5–8; never renumber), so signed scans go back page by page.
+- File names contain consent / release / understanding / 3squares, so the GoEngage upload puts them in the
+  "Consent Forms Pack".
+
+## Cover Sheet and GoEngage Data dropped (2026-12-04)
+
+- Steve: "the cover sheet and GoEngage data forms can go away, we don't need them anymore."
+- Removed: both forms, their pack ("Cover Sheet + GoEngage Data"), the "staff only" form badge and warning. `FormId` no
+  longer has `CoverSheet` / `GoEngageData` (forms are saved by name; upload packs naming them just skip them).
+- Kept: the GoEngage upload still never copies older `cover_sheet`, `goengage_data`, `staff_only_forms` and `all_forms`
+  PDFs (they hold SSNs and income). "All forms" stays out of uploads.
+- The Print tab and Blank paperwork start on `PacketCatalog.DefaultPack` (Application Forms Pack), not a pack number.
+
+## Forms tab (new, beside Print) (2026-12-04)
+
+- Steve: redo the print screen as a "Forms" tab, without removing Print yet. Every form is its own card with a preview
+  and its name; a signed form shows the saved signed copy, not the app's version; staff click forms (and documents) to
+  pick them, then print or save one PDF. Answers: signed scans are split into one file per form (yes); the client's
+  documents are cards too (yes); the PDF is in packet order (drag-to-reorder maybe later); blank forms stay on Blank paperwork.
+- Cards (`FormSheets.Build`), in packet order; the 201SF and Expedited SF cover only when the client has their tabs:
+  - **made fresh every time**: forms nobody signs (ACCESS, Fuel Order, Pledge…);
+  - **needs client signature** → **waiting for signatures** once printed for signing → **signed** once the signed copy is in.
+  - A signed card shows the signed copy's first page and uses it in the PDF. If the answers changed since that copy was
+    printed (`FormSheets.Fingerprint`, a hash of the form's text), the card says so; "Use a fresh copy to re-sign" prints
+    a new unsigned one instead (and the form is waiting again).
+  - Older packets signed on the Print tab still count: their pages for that form are used.
+- Quick pick buttons (Intake, Application pack, Consent forms, Everything the client signs, 201SF, Expedited SF) just pick
+  cards. The file name follows the picks (a pack's name when they're exactly a pack) until staff type one.
+- **Print** opens a print-only PDF (not kept); **Save PDF** saves it among the client's files. Either way, fresh copies of
+  forms the client signs are recorded as printed for signing (`IntakeRecord.FormPrintouts`, with the page codes' id).
+- **Add signed scan…**: a whole packet, one form, or a mixed stack. Pages are matched by page code (`FormSheets.Match`),
+  blank backs skipped, others placed by hand (the 201SF). The scan is saved as it came, and each form's signed pages
+  become their own PDF, `{Initial}_{Last}_{form}_signed_{Date}.pdf` (`IntakeRecord.SignedForms`); a page without a
+  signature line that wasn't scanned comes from a fresh copy.
 
 ## TODO
 

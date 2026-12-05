@@ -24,7 +24,7 @@ public sealed class UploadPack
     /// <summary>Documents that match no pack's words go in this one (the "extra docs").</summary>
     public bool OtherDocuments { get; set; }
 
-    /// <summary>Forms made fresh by the app and put after the documents (FormId names; staff-only forms are never used).</summary>
+    /// <summary>Forms made fresh by the app and put after the documents (FormId names).</summary>
     public List<string> Forms { get; set; } = [];
 
     /// <summary>Also makes the Fuel Order, or the Electric Pledge for a disconnect notice.</summary>
@@ -101,16 +101,16 @@ public static class UploadPacks
         return choices;
     }
 
-    /// <summary>The app forms a pack makes fresh for this crisis type, never staff-only ones, in form order.</summary>
+    /// <summary>The app forms a pack makes fresh for this crisis type, in form order (names the app no longer has are skipped).</summary>
     public static IReadOnlyList<FormId> FormsFor(UploadPack pack, string? crisisType)
     {
         var forms = pack.Forms.Select(f => Enum.TryParse<FormId>(f, out var id) ? id : (FormId?)null).OfType<FormId>().ToList();
         var def = new PacketDefinition(pack.Name, pack.FileNamePattern, forms, pack.AddsFuelOrderOrPledge);
-        return PacketCatalog.FormsFor(def, crisisType).Where(f => !PacketCatalog.IsStaffOnly(f)).ToList();
+        return PacketCatalog.FormsFor(def, crisisType);
     }
 
-    /// <summary>The forms an upload pack can make (not the staff-only ones).</summary>
-    public static IReadOnlyList<FormId> AllowedForms => PacketCatalog.AllForms.Where(f => !PacketCatalog.IsStaffOnly(f)).ToList();
+    /// <summary>The forms an upload pack can make.</summary>
+    public static IReadOnlyList<FormId> AllowedForms => PacketCatalog.AllForms;
 
     internal static string Invariant(int n) => n.ToString(CultureInfo.InvariantCulture);
 }

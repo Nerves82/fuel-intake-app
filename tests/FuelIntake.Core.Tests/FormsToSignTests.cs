@@ -10,7 +10,8 @@ public class FormsToSignTests
     {
         var pack = PacketCatalog.FormsToSign;
         Assert.Contains(pack, PacketCatalog.Packs);
-        Assert.Equal([FormId.IntakePage1, FormId.IntakePage2, FormId.Application, FormId.IncomeExpense], PacketCatalog.FormsFor(pack, null));
+        Assert.Equal([FormId.IntakePage1, FormId.IntakePage2, FormId.Application, FormId.IncomeExpense,
+            FormId.NekcaConsent, FormId.PartnersRelease, FormId.ThreeSquaresRelease, FormId.StatementOfUnderstanding], PacketCatalog.FormsFor(pack, null));
         // the client doesn't sign the ACCESS Verification, Fuel Order or Pledge
         Assert.DoesNotContain(FormId.Access, pack.Forms);
         Assert.DoesNotContain(FormId.FuelOrder, pack.Forms);
@@ -30,7 +31,7 @@ public class FormsToSignTests
     public void Pack_IsUploadable_AndKeepsTheDefaultPackFirst()
     {
         Assert.False(GoEngageUploads.IsStaffOnly("T_Sampleton_forms_to_sign_12_04_26.pdf"));
-        Assert.Equal(2, PacketCatalog.Packs.ToList().IndexOf(PacketCatalog.ApplicationPack)); // the tabs' default
+        Assert.Contains(PacketCatalog.DefaultPack, PacketCatalog.Packs); // the tabs' default
     }
 
     [Theory]
@@ -42,11 +43,31 @@ public class FormsToSignTests
     [InlineData(FormId.ElectricPledge, false, true)]
     [InlineData(FormId.EligibilityReview201SF, true, true)]
     [InlineData(FormId.ExpeditedSeasonalFuel, false, true)]
-    [InlineData(FormId.CoverSheet, false, false)]
-    [InlineData(FormId.GoEngageData, false, false)]
+    [InlineData(FormId.NekcaConsent, true, true)]
+    [InlineData(FormId.PartnersRelease, true, false)]
+    [InlineData(FormId.ThreeSquaresRelease, true, false)]
+    [InlineData(FormId.StatementOfUnderstanding, true, true)]
     public void WhoSigns(FormId form, bool client, bool staff)
     {
         Assert.Equal(client, Signing.ClientSigns(form));
         Assert.Equal(staff, Signing.StaffSigns(form));
+    }
+
+    [Fact]
+    public void ConsentForms_AreAPack_WithPageCodes_AndGoInTheConsentUploadPacket()
+    {
+        var pack = PacketCatalog.ConsentForms;
+        Assert.Contains(pack, PacketCatalog.Packs);
+        Assert.Equal([FormId.NekcaConsent, FormId.PartnersRelease, FormId.ThreeSquaresRelease, FormId.StatementOfUnderstanding], PacketCatalog.FormsFor(pack, null));
+        Assert.All(pack.Forms, f => Assert.True(PageCodes.HasPageCodes(f)));
+        Assert.All(pack.Forms, f => Assert.Equal(f, PageCodes.Decode(PageCodes.Encode(new PageCode(f, 1, 42)))!.Form));
+        // the print and each form on its own go in NEKCA's "Consent Forms Pack" upload, never the application's
+        var consent = UploadPacks.Nekca().Single(p => p.Name == "Consent Forms Pack");
+        foreach (var pattern in pack.Forms.Select(PacketCatalog.SingleFormPattern).Append(pack.FileNamePattern))
+        {
+            var file = PacketCatalog.ExpandFileName(pattern, "Testy", "Sampleton", new DateOnly(2026, 12, 4)) + ".pdf";
+            Assert.True(UploadPacks.Matches(consent, file), file);
+            Assert.False(GoEngageUploads.IsStaffOnly(file));
+        }
     }
 }

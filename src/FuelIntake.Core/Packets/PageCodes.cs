@@ -43,6 +43,10 @@ public static class PageCodes
         [FormId.IntakePage2] = 2,
         [FormId.Application] = 3,
         [FormId.IncomeExpense] = 4,
+        [FormId.NekcaConsent] = 5,
+        [FormId.PartnersRelease] = 6,
+        [FormId.ThreeSquaresRelease] = 7,
+        [FormId.StatementOfUnderstanding] = 8,
     };
 
     public static bool HasPageCodes(FormId f) => Numbers.ContainsKey(f);

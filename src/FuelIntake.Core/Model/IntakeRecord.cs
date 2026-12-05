@@ -28,6 +28,12 @@ public sealed class IntakeRecord
     /// <summary>PDFs printed with forms the client signs, and whether the signed copy is in. See <see cref="Packets.Signing"/>.</summary>
     public List<SignatureRecord> Signatures { get; set; } = [];
 
+    /// <summary>Forms printed from the Forms tab to be signed (one entry per form per printout). See <see cref="Packets.FormSheets"/>.</summary>
+    public List<FormPrintout> FormPrintouts { get; set; } = [];
+
+    /// <summary>Each form's signed copy, kept as its own PDF among the client's files. See <see cref="Packets.FormSheets"/>.</summary>
+    public List<SignedFormCopy> SignedForms { get; set; } = [];
+
     public StaffSection Staff { get; set; } = new();
     public ClientSection Client { get; set; } = new();
     public List<HouseholdMember> Household { get; set; } = [];
@@ -222,6 +228,34 @@ public sealed class SignatureRecord
     public List<string> PageMap { get; set; } = [];
     /// <summary>Pages (1-based) already replaced by signed scans.</summary>
     public List<int> SignedPageNumbers { get; set; } = [];
+}
+
+/// <summary>A form printed (from the Forms tab) for the client to sign: its page codes carry <see cref="PrintId"/>.</summary>
+public sealed class FormPrintout
+{
+    /// <summary><see cref="Packets.FormId"/> name.</summary>
+    public string Form { get; set; } = "";
+    public int PrintId { get; set; }
+    public int Pages { get; set; }
+    public DateTimeOffset PrintedAt { get; set; }
+    public string? PrintedBy { get; set; }
+    /// <summary>What the form said when printed (<see cref="Packets.FormSheets.Fingerprint"/>), to tell if it changed since.</summary>
+    public string? Fingerprint { get; set; }
+}
+
+/// <summary>A form's signed copy: its own PDF among the client's files.</summary>
+public sealed class SignedFormCopy
+{
+    /// <summary><see cref="Packets.FormId"/> name.</summary>
+    public string Form { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public int Pages { get; set; }
+    public DateTimeOffset SignedAt { get; set; }
+    public string? SignedBy { get; set; }
+    /// <summary>What the form said when it was printed for signing; null when not known.</summary>
+    public string? Fingerprint { get; set; }
+    /// <summary>The scan it came from (kept among the client's files).</summary>
+    public string? FromScan { get; set; }
 }
 
 /// <summary>One more income of a household member: a monthly amount and its source.</summary>

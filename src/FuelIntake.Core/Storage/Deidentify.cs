@@ -11,7 +11,7 @@ namespace FuelIntake.Core.Storage;
 /// amounts, program dates, the agency's own staff and vendors) are copied as they are; names, SSNs, phones, emails,
 /// addresses and birth dates are replaced with obviously fake ones (<see cref="Faked"/>); every other text answer is
 /// left out. A field added to the form later is therefore left out until someone decides it is safe to keep.
-/// Notes, the change history and signature records are never copied (they can quote anything).
+/// Notes, the change history and signature and printout records are never copied (they can quote anything or name files).
 /// The same <paramref name="seed"/> gives the same fake person, so running the copy again finds the earlier copy.
 /// </summary>
 public static class Deidentify
@@ -84,6 +84,8 @@ public static class Deidentify
         root["activity"] = new JsonArray();
         root["notes"] = new JsonArray();
         root["signatures"] = new JsonArray();
+        root["formPrintouts"] = new JsonArray();
+        root["signedForms"] = new JsonArray();
         var faker = new Faker(seed, real);
         Walk(root, "", faker);
         var copy = IntakeJson.Deserialize(root.ToJsonString());

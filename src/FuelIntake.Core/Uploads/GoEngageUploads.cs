@@ -30,7 +30,7 @@ public static class GoEngageUploads
             && folderName.IndexOfAny(['\\', '/']) < 0);
 
     /// <summary>
-    /// A PDF that holds SSNs and income and must never be uploaded: the Cover Sheet + GoEngage Data packet, "All forms",
+    /// A PDF that holds SSNs and income and must never be uploaded: the Cover Sheet + GoEngage Data packet (no longer made, but older ones stay in clients' files), "All forms",
     /// and custom selections with a staff-only form (all named so by the Print tab), or anything named "staff only".
     /// </summary>
     public static bool IsStaffOnly(string fileName)

@@ -66,4 +66,11 @@ public interface IPdfPageImages
     bool Available { get; }
 
     Task<IReadOnlyList<GrayImage>> RenderAsync(byte[] pdf, CancellationToken ct = default);
+
+    /// <summary>One page (0-based), for a thumbnail; null when there's no such page. Hosts can draw just that page, smaller.</summary>
+    async Task<GrayImage?> PageAsync(byte[] pdf, int page, CancellationToken ct = default)
+    {
+        var all = await RenderAsync(pdf, ct);
+        return page >= 0 && page < all.Count ? all[page] : null;
+    }
 }
