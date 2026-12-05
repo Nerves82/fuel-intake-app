@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         services.AddSingleton<IClientStore>(database.Store);
         if (database.Import is not null) services.AddSingleton<IDatabaseImport>(database.Import);
         if (database.Storage is not null) services.AddSingleton(database.Storage);
+        if (database.Copy is not null) services.AddSingleton<IDeidentifiedCopy>(database.Copy);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IRecentClients>(new LocalRecentClients(Path.Combine(StartupLog.AppDataFolder, "recent-clients.json")));
         services.AddSingleton<FuelIntake.Core.TestData.ITestDataSets>(new LocalTestDataSets(dataFolder));

@@ -848,6 +848,24 @@ Small deliberate changes from the workbook:
 - Next: Fuel Intake opens or starts a Crisis Fuel application for a given client id, prefilled from `crm.Client`, so the
   CRM can do "Start fuel application" in one click.
 
+## De-identified copy of PROD into DEV (2026-12-05)
+
+Steve (Dec 4): keep DEV and PROD both, test the whole system on DEV with realistic cases, never with real data.
+
+- **Settings > Database > "Copy PROD cases to DEV, with made-up details"**. Shown only while the app is on PROD *and*
+  `%LOCALAPPDATA%\FuelIntake\dev-copy.json` exists on that computer (the DEV database's settings, same shape as a DEV
+  `sql-experiment.json`: `connectionString`, `"database": "DEV"`, `ssnKey`). Only Steve's computer has it. Dry run first.
+- Each PROD application becomes a `_TEST ...` client in DEV. `Deidentify` (FuelIntake.Core) works from an **allow
+  list**: choices, amounts, towns/zips and program dates are kept; names, SSNs (000-), phones (802-555-01xx), emails,
+  street addresses, birth dates (moved up to 6 months), case numbers, account numbers and employers are made up;
+  everything else typed in (descriptions, other names, the circumstance) is left out. Notes, change history, signature
+  records and files are never copied. A form field added later is left out of the copy until it's added to the allow
+  list (a test fails to remind whoever adds it).
+- Real SSNs are never decrypted (the copy doesn't use PROD's Key Vault key). Nothing in PROD changes, apart from the
+  usual "View" audit rows for reading each case. The copy refuses a target whose name contains "prod".
+- The same PROD case always gives the same made-up client, so running it again only adds new cases.
+- Not copied yet: NEKCA CRM contacts that aren't Fuel Intake clients (landlords, vendors), and call log data.
+
 ## TODO
 
 - **Vendors removed from the list (Steve, 2026-12-02, to decide later).** An application stores the vendor (and

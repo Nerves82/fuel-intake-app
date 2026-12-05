@@ -14,7 +14,33 @@ namespace FuelIntake.Desktop.Hosting;
 internal static class SqlExperiment
 {
     public sealed record Result(IClientStore Store, IListSource Lists, IFileOutput Files, IDatabaseImport? Import, string? Label,
-        ClientStorage? Storage = null);
+        ClientStorage? Storage = null, IDeidentifiedCopy? Copy = null);
+
+    /// <summary>
+    /// %LOCALAPPDATA%\FuelIntake\dev-copy.json: the DEV database's settings (same shape as a DEV sql-experiment.json). Only
+    /// on the computer of whoever makes the de-identified copies (Steve), and only used while the app is on PROD.
+    /// </summary>
+    public static string DevCopySettingsPath => Path.Combine(StartupLog.AppDataFolder, "dev-copy.json");
+
+    /// <summary>The de-identified PROD → DEV copy, when this computer is on PROD and has dev-copy.json.</summary>
+    private static IDeidentifiedCopy? DevCopy(SqlExperimentSettings prod, ICurrentUser user)
+    {
+        if (prod.Kind != DatabaseKind.Prod) return null;
+        try
+        {
+            if (SqlExperimentSettings.TryLoad(DevCopySettingsPath) is not { } devSettings) return null;
+            if (devSettings.Kind != DatabaseKind.Dev) throw new InvalidOperationException("dev-copy.json must be the DEV database (\"database\": \"DEV\").");
+            var devSsns = Task.Run(() => devSettings.SsnProtectorAsync()).GetAwaiter().GetResult();
+            var copy = new DeidentifiedCopy(prod.ConnectionString, devSettings.ConnectionString, devSsns, () => user.DisplayName);
+            StartupLog.Write("De-identified copy available: " + copy.Description);
+            return copy;
+        }
+        catch (Exception ex)
+        {
+            StartupLog.Write("De-identified copy not available", ex);
+            return null;
+        }
+    }
 
     public static string LocalSettingsPath => Path.Combine(StartupLog.AppDataFolder, SqlExperimentSettings.FileName);
 
@@ -62,7 +88,7 @@ internal static class SqlExperiment
                 var storage = kind == DatabaseKind.Dev
                     ? new ClientStorage("the DEV database (test clients only)", "Real clients")
                     : new ClientStorage("the NEKCA database", "Practice clients");
-                return new(store, lists, files, import, label, storage);
+                return new(store, lists, files, import, label, storage, DevCopy(settings, user));
             }
 
             var hybrid = new SqlClientStore(folders, settings.ConnectionString, ssns, user, Directory.Exists, log: Log, kind: kind);
@@ -71,7 +97,7 @@ internal static class SqlExperiment
                 (kind == DatabaseKind.Dev ? "test clients" : "real clients") + " are saved to it" +
                 (settings.ListsFromDatabase ? "; lists come from the database" : ""));
             var hybridLabel = kind == DatabaseKind.Dev ? "SQL experiment (DEV database, test clients only)" : "Database (PROD)";
-            return new(hybrid, lists, folderFiles, recordsImport, hybridLabel);
+            return new(hybrid, lists, folderFiles, recordsImport, hybridLabel, Copy: DevCopy(settings, user));
         }
         catch (Exception ex)
         {
