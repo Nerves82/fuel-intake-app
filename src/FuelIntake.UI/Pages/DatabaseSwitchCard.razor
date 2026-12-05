@@ -6,13 +6,11 @@
     <div class="db-choices" role="radiogroup" aria-label="Which database">
         <button class="db-choice prod @(Switch.Current == DatabaseChoice.Prod ? "on" : "")" role="radio"
                 aria-checked="@(Switch.Current == DatabaseChoice.Prod ? "true" : "false")" disabled="@busy" @onclick="() => Ask(DatabaseChoice.Prod)">
-            <strong>PROD</strong>
-            <span>Real clients</span>
+            @(Switch.Current == DatabaseChoice.Prod ? "✓ " : "")PROD <span>· real clients</span>
         </button>
         <button class="db-choice dev @(Switch.Current == DatabaseChoice.Dev ? "on" : "")" role="radio"
                 aria-checked="@(Switch.Current == DatabaseChoice.Dev ? "true" : "false")" disabled="@busy" @onclick="() => Ask(DatabaseChoice.Dev)">
-            <strong>DEV</strong>
-            <span>Made-up test clients</span>
+            @(Switch.Current == DatabaseChoice.Dev ? "✓ " : "")DEV <span>· test clients</span>
         </button>
     </div>
     <p class="note">This computer is on <strong>@(Switch.Current == DatabaseChoice.Dev ? "DEV" : "PROD")</strong>. The choice is for this computer only.
